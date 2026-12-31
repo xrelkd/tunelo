@@ -1,0 +1,32 @@
+[package]
+name                   = "tunelo-checker"
+description            = "Tunelo proxy checking and probing library"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+repository.workspace   = true
+readme.workspace       = true
+license.workspace      = true
+categories.workspace   = true
+keywords.workspace     = true
+
+[dependencies]
+tracing = { workspace = true }
+
+futures      = { workspace = true }
+tokio        = { workspace = true, features = ["io-util", "net", "time"] }
+tokio-rustls = { workspace = true }
+
+bytes            = { workspace = true }
+httparse         = { workspace = true }
+rustls-pki-types = { workspace = true }
+snafu            = { workspace = true }
+url              = { workspace = true }
+webpki-roots     = { workspace = true }
+
+tunelo-base   = { workspace = true }
+tunelo-client = { workspace = true }
+
+[lints]
+workspace = true
