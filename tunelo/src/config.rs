@@ -206,7 +206,8 @@ impl HttpServer {
 }
 
 #[expect(dead_code, reason = "Placeholder for future authentication method implementation")]
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[expect(clippy::empty_enums, reason = "Placeholder enum for future authentication methods")]
+#[derive(Clone, Copy, Debug)]
 pub enum AuthenticationMethod {}
 
 impl fmt::Display for AuthenticationMethod {
