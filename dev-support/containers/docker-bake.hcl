@@ -5,10 +5,16 @@ group "default" {
 target "tunelo" {
   dockerfile = "dev-support/containers/alpine/Containerfile"
   platforms  = ["linux/amd64"]
-  target     = "final"
+  target     = "tunelo"
   contexts = {
-    rust   = "docker-image://docker.io/library/rust:1.89.0-alpine3.22"
-    alpine = "docker-image://docker.io/library/alpine:3.22"
+    rust   = "docker-image://docker.io/library/rust:1.100.0-alpine3.24"
+    alpine = "docker-image://docker.io/library/alpine:3.24"
+  }
+  args = {
+    RUSTC_WRAPPER         = "/usr/bin/sccache"
+    SCCACHE_GHA_ENABLED   = "off"
+    ACTIONS_CACHE_URL     = null
+    ACTIONS_RUNTIME_TOKEN = null
   }
   labels = {
     "description"                     = "Container image for Tunelo"
