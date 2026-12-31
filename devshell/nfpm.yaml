@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://nfpm.goreleaser.com/schema.json
+
+name: "@NAME@"
+arch: "@ARCH@"
+platform: "linux"
+version: "@VERSION@"
+section: "net"
+priority: "optional"
+maintainer: "xrelkd"
+description: |
+  Tunelo - Proxy server and client toolkit.
+  Statically linked binary.
+vendor: "Tunelo"
+homepage: "https://github.com/xrelkd/tunelo"
+license: "MIT"
+
+contents:
+  - src: ./usr/bin/tunelo
+    dst: /usr/bin/tunelo
+  - src: ./usr/share/bash-completion/completions/tunelo.bash
+    dst: /usr/share/bash-completion/completions/tunelo.bash
+  - src: ./usr/share/fish/vendor_completions.d/tunelo.fish
+    dst: /usr/share/fish/vendor_completions.d/tunelo.fish
+  - src: ./usr/share/zsh/site-functions/_tunelo
+    dst: /usr/share/zsh/site-functions/_tunelo
+
+overrides:
+  deb:
+    depends:
+      - bash-completion
+  rpm:
+    depends:
+      - bash-completion
+  archlinux:
+    depends:
+      - bash-completion
+  apk:
+    depends:
+      - bash-completion
