@@ -1,0 +1,27 @@
+[package]
+name                   = "tunelo-client"
+description            = "Tunelo proxy client library"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+repository.workspace   = true
+readme.workspace       = true
+license.workspace      = true
+categories.workspace   = true
+keywords.workspace     = true
+
+[dependencies]
+tracing = { workspace = true }
+
+tokio = { workspace = true, features = ["io-util", "net", "sync", "time"] }
+
+bytes    = { workspace = true }
+httparse = { workspace = true }
+snafu    = { workspace = true }
+
+tunelo-base     = { workspace = true }
+tunelo-protocol = { workspace = true }
+
+[lints]
+workspace = true
