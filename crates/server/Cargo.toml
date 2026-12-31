@@ -1,0 +1,39 @@
+[package]
+name                   = "tunelo-server"
+description            = "Tunelo proxy server implementations"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+repository.workspace   = true
+readme.workspace       = true
+license.workspace      = true
+categories.workspace   = true
+keywords.workspace     = true
+
+[dependencies]
+tracing = { workspace = true }
+
+futures = { workspace = true }
+tokio = { workspace = true, features = [
+  "io-util",
+  "macros",
+  "net",
+  "sync",
+  "time",
+] }
+
+bytes    = { workspace = true }
+http     = { workspace = true }
+httparse = { workspace = true }
+snafu    = { workspace = true }
+url      = { workspace = true }
+
+tunelo-base      = { workspace = true }
+tunelo-client    = { workspace = true }
+tunelo-filter    = { workspace = true }
+tunelo-protocol  = { workspace = true }
+tunelo-transport = { workspace = true }
+
+[lints]
+workspace = true
