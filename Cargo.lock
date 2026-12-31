@@ -1273,26 +1273,129 @@ dependencies = [
 name = "tunelo"
 version = "0.1.13"
 dependencies = [
- "byteorder",
- "bytes",
  "clap",
  "clap_complete",
  "comfy-table",
  "futures",
- "http",
- "httparse",
- "rustls-pki-types",
  "serde",
  "serde_json",
  "snafu",
  "tokio",
- "tokio-rustls",
  "toml",
  "tracing",
  "tracing-subscriber",
- "trust-dns-resolver",
+ "tunelo-base",
+ "tunelo-checker",
+ "tunelo-cli",
+ "tunelo-filter",
+ "tunelo-protocol",
+ "tunelo-server",
+ "tunelo-transport",
+ "url",
+]
+
+[[package]]
+name = "tunelo-base"
+version = "0.1.13"
+dependencies = [
+ "serde",
+ "snafu",
+ "url",
+]
+
+[[package]]
+name = "tunelo-checker"
+version = "0.1.13"
+dependencies = [
+ "bytes",
+ "futures",
+ "httparse",
+ "rustls-pki-types",
+ "snafu",
+ "tokio",
+ "tokio-rustls",
+ "tracing",
+ "tunelo-base",
+ "tunelo-client",
  "url",
  "webpki-roots",
+]
+
+[[package]]
+name = "tunelo-cli"
+version = "0.1.13"
+dependencies = [
+ "serde",
+ "snafu",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "tunelo-client"
+version = "0.1.13"
+dependencies = [
+ "bytes",
+ "httparse",
+ "snafu",
+ "tokio",
+ "tracing",
+ "tunelo-base",
+ "tunelo-protocol",
+]
+
+[[package]]
+name = "tunelo-filter"
+version = "0.1.13"
+dependencies = [
+ "tunelo-base",
+]
+
+[[package]]
+name = "tunelo-protocol"
+version = "0.1.13"
+dependencies = [
+ "byteorder",
+ "bytes",
+ "snafu",
+ "tokio",
+ "tracing",
+ "tunelo-base",
+]
+
+[[package]]
+name = "tunelo-server"
+version = "0.1.13"
+dependencies = [
+ "bytes",
+ "futures",
+ "http",
+ "httparse",
+ "snafu",
+ "tokio",
+ "tracing",
+ "tunelo-base",
+ "tunelo-client",
+ "tunelo-filter",
+ "tunelo-protocol",
+ "tunelo-transport",
+ "url",
+]
+
+[[package]]
+name = "tunelo-transport"
+version = "0.1.13"
+dependencies = [
+ "futures",
+ "snafu",
+ "tokio",
+ "tracing",
+ "trust-dns-resolver",
+ "tunelo-base",
+ "tunelo-client",
+ "tunelo-filter",
 ]
 
 [[package]]

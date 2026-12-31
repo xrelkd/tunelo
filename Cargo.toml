@@ -1,45 +1,35 @@
-[package]
-name         = "tunelo"
+[workspace.package]
 version      = "0.1.13"
 authors      = ["xrelkd <46590321+xrelkd@users.noreply.github.com>"]
 edition      = "2024"
 rust-version = "1.98"
-description  = "A proxy server that supports SOCKS4, SOCKS4a, SOCKS5, HTTP tunnel protocols."
-license      = "MIT"
 repository   = "https://github.com/xrelkd/tunelo"
-keywords     = ["proxy", "socks", "http-tunnel"]
+readme       = "README.md"
+license      = "MIT"
 categories   = ["networking"]
-default-run  = "tunelo"
-autobins     = false
+keywords     = ["proxy", "socks", "http-tunnel"]
 
-[features]
-default = ["tunelo"]
+[workspace.metadata.crane]
+name = "tunelo"
 
-app = [
-  "clap",
-  "clap_complete",
-  "tracing-subscriber",
-  "toml",
-  "serde_json",
-  "comfy-table",
+[workspace]
+resolver = "2"
+members = [
+  "tunelo",
+
+  "crates/base",
+  "crates/checker",
+  "crates/cli",
+  "crates/client",
+  "crates/filter",
+  "crates/protocol",
+  "crates/server",
+  "crates/transport",
 ]
 
-tunelo = ["app"]
-
-[lib]
-name = "tunelo"
-path = "src/lib.rs"
-
-[[bin]]
-name              = "tunelo"
-path              = "src/bin/main.rs"
-required-features = ["app"]
-
-[dependencies]
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = [
-  "env-filter",
-], optional = true }
+[workspace.dependencies]
+tracing            = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 futures = "0.3"
 tokio = { version = "1", features = [
@@ -59,26 +49,53 @@ tokio-rustls = { version = "0.26", default-features = false, features = [
 ] }
 
 serde      = { version = "1", features = ["derive"] }
-serde_json = { version = "1", optional = true }
-toml       = { version = "1.1", optional = true }
+serde_json = "1"
+toml       = "1.1"
 
+byteorder          = "1"
+bytes              = "1"
+clap               = { version = "4", features = ["derive", "env"] }
+clap_complete      = "4"
+comfy-table        = "8"
+http               = "1.4"
+httparse           = "1"
 rustls-pki-types   = "1"
+snafu              = "0.9"
 trust-dns-resolver = "0.23"
+url                = "2"
 webpki-roots       = "1.0"
 
-byteorder     = "1"
-bytes         = "1"
-clap          = { version = "4", features = ["derive", "env"], optional = true }
-clap_complete = { version = "4", optional = true }
-comfy-table   = { version = "8", optional = true }
-http          = "1.4"
-httparse      = "1"
-# FIXME: use `lru_time_cache` while re-implementing UDP support
-# lru_time_cache = "0.11"
-snafu = "0.9"
-url   = "2"
+tunelo-base      = { path = "./crates/base" }
+tunelo-checker   = { path = "./crates/checker" }
+tunelo-cli       = { path = "./crates/cli" }
+tunelo-client    = { path = "./crates/client" }
+tunelo-filter    = { path = "./crates/filter" }
+tunelo-protocol  = { path = "./crates/protocol" }
+tunelo-server    = { path = "./crates/server" }
+tunelo-transport = { path = "./crates/transport" }
 
-[lints.rust]
+[workspace.lints.cargo]
+# Allowed because this workspace intentionally uses kebab-case package names.
+non_snake_case_packages = "allow"
+# Allowed because this workspace intentionally uses kebab-case feature names.
+non_snake_case_features = "allow"
+# Warn because lint-name drift across Cargo versions should not hard-break builds.
+unknown_lints = "warn"
+
+blanket_hint_mostly_unused          = "deny"
+manual_readme                       = "deny"
+missing_lints_inheritance           = "deny"
+non_kebab_case_bins                 = "deny"
+non_kebab_case_features             = "deny"
+non_kebab_case_packages             = "deny"
+redundant_homepage                  = "deny"
+text_direction_codepoint_in_comment = "deny"
+text_direction_codepoint_in_literal = "deny"
+unused_dependencies                 = "deny"
+unused_workspace_dependencies       = "deny"
+unused_workspace_package_fields     = "deny"
+
+[workspace.lints.rust]
 async_fn_in_trait = "allow"
 
 # TODO: deny `unused_crate_dependencies` after https://github.com/rust-lang/rust/issues/95513 being solved
@@ -215,7 +232,7 @@ useless_ptr_null_checks                 = "deny"
 variant_size_differences                = "deny"
 while_true                              = "deny"
 
-[lints.clippy]
+[workspace.lints.clippy]
 module_name_repetitions = { level = "allow", priority = 1 }
 multiple_crate_versions = { level = "allow", priority = 1 }
 
