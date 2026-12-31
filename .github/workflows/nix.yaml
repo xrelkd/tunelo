@@ -13,11 +13,14 @@ on:
   pull_request:
     paths:
       - ".github/**"
-      - "src/**"
+      - "tunelo/**"
+      - "crates/**"
+      - "devshell/**"
       - Cargo.lock
       - Cargo.toml
       - flake.lock
       - flake.nix
+      - rust-toolchain.toml
 
 jobs:
   build-nix-flake:
