@@ -1,0 +1,37 @@
+# tunelo-checker task configuration
+#
+# Default user path: ~/.config/tunelo/check-task.yaml
+# Run with: tunelo-checker run --task <PATH>
+
+version: 1
+
+# Proxy targets to scan.
+targets:
+  - uri: "socks5://127.0.0.1:1080"
+  # - uri: "http://127.0.0.1:8080"
+  # - file: "./proxies.txt" # one proxy URI per line
+
+# Probes executed for each target.
+probes:
+  - kind: liveness
+
+  # - kind: basic
+  #   target: "example.com:80"
+
+  - kind: http
+    method: GET
+    url: "https://httpbin.org/ip"
+    expect_status: 200
+
+execution:
+  # Bounded concurrency (required for large scans).
+  max_concurrency: 64
+  per_probe_timeout_ms: 3000
+  per_target_timeout_ms: 10000
+  retries: 0
+  backoff_ms: 200
+
+output:
+  format: table # table | jsonl | summary-json
+  include_failures: true
+  # path: "./result.jsonl"

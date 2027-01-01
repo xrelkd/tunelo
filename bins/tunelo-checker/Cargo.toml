@@ -1,0 +1,42 @@
+[package]
+name                   = "tunelo-checker-bin"
+description            = "Tunelo proxy checker CLI"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+repository.workspace   = true
+readme.workspace       = true
+license.workspace      = true
+categories.workspace   = true
+keywords.workspace     = true
+
+[[bin]]
+name = "tunelo-checker"
+path = "src/main.rs"
+
+[dependencies]
+tracing = { workspace = true }
+
+futures = { workspace = true }
+tokio = { workspace = true, features = [
+  "macros",
+  "rt-multi-thread",
+  "signal",
+  "sync",
+] }
+
+clap          = { workspace = true }
+clap_complete = { workspace = true }
+serde         = { workspace = true }
+serde_json    = { workspace = true }
+serde_yaml    = { workspace = true }
+snafu         = { workspace = true }
+url           = { workspace = true }
+
+tunelo-base       = { workspace = true }
+tunelo-checker    = { workspace = true }
+tunelo-cli-common = { workspace = true }
+
+[lints]
+workspace = true
