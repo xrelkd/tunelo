@@ -6,7 +6,6 @@ use tunelo_protocol::socks::{
     v5::{
         Command, HandshakeReply, HandshakeRequest, Method, Reply, ReplyField, Request,
         UserPasswordHandshakeReply, UserPasswordHandshakeRequest, UserPasswordStatus,
-        UserPasswordVersion,
     },
 };
 
@@ -48,14 +47,10 @@ where
 
         if method == Method::UsernamePassword {
             let user_name = user_name.expect("user name is some; qed").as_bytes().to_vec();
-
             let password = password.expect("password is some; qed").as_bytes().to_vec();
 
-            let req = UserPasswordHandshakeRequest {
-                version: UserPasswordVersion::V1,
-                user_name: user_name.clone(),
-                password: password.clone(),
-            };
+            let req = UserPasswordHandshakeRequest::new(user_name.clone(), password.clone())
+                .context(error::BuildSocks5RequestSnafu)?;
             let _unused =
                 self.stream.write(&req.into_bytes()).await.context(error::WriteStreamSnafu)?;
             let reply = UserPasswordHandshakeReply::from_reader(&mut self.stream)

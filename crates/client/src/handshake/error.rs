@@ -19,6 +19,9 @@ pub enum Error {
     #[snafu(display("Could not parse SOCKS5, error: {}", source))]
     ParseSocks5Reply { source: SocksError },
 
+    #[snafu(display("Could not build SOCKS5 request, error: {source}"))]
+    BuildSocks5Request { source: SocksError },
+
     #[snafu(display("Could not parse HTTP response, error: {}", source))]
     ParseHttpResponse { source: httparse::Error },
 
