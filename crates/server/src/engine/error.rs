@@ -15,6 +15,11 @@ pub enum EngineError {
     #[snafu(display("Listener task failed: {message}"))]
     ListenerTask { message: String },
 
+    #[snafu(display(
+        "Drain timeout ({timeout_ms} ms) exceeded with {active_connections} active connection(s)"
+    ))]
+    DrainTimeout { timeout_ms: u64, active_connections: usize },
+
     #[snafu(display("Invalid upstream route: {source}"))]
     InvalidUpstreamRoute { source: tunelo_base::RouteError },
 

@@ -38,7 +38,9 @@ pub struct Executor {
     active_connections: usize,
     active_listeners: usize,
     shutting_down: bool,
-    last_error: Option<String>,
+    drain_deadline: Option<tokio::time::Instant>,
+    drain_timeout: Duration,
+    last_error: Option<EngineError>,
 }
 
 impl Executor {
@@ -62,6 +64,8 @@ impl Executor {
             active_connections: 0,
             active_listeners,
             shutting_down: false,
+            drain_deadline: None,
+            drain_timeout: config.shutdown.drain_timeout,
             last_error: None,
         })
     }
@@ -70,26 +74,53 @@ impl Executor {
     pub async fn run(mut self) -> Result<(), EngineError> {
         tracing::info!(listeners = self.active_listeners, "Server engine started");
 
-        while let Some(event) = self.event_rx.recv().await {
+        loop {
             self.reap_finished_tasks();
-            self.handle_event(event);
-            self.reap_finished_tasks();
-
             if self.should_stop() {
                 break;
             }
+
+            let event = if let Some(deadline) = self.drain_deadline {
+                if let Ok(ev) = tokio::time::timeout_at(deadline, self.event_rx.recv()).await {
+                    ev
+                } else {
+                    tracing::warn!(
+                        active_connections = self.active_connections,
+                        active_listeners = self.active_listeners,
+                        drain_timeout = ?self.drain_timeout,
+                        "Drain timeout exceeded, forcing shutdown"
+                    );
+                    let timeout_ms =
+                        u64::try_from(self.drain_timeout.as_millis()).unwrap_or(u64::MAX);
+                    let _ = self.last_error.get_or_insert(EngineError::DrainTimeout {
+                        timeout_ms,
+                        active_connections: self.active_connections,
+                    });
+                    self.shutdown_token.cancel();
+                    self.tasks.abort_all();
+                    break;
+                }
+            } else {
+                self.event_rx.recv().await
+            };
+
+            let Some(event) = event else {
+                break;
+            };
+
+            self.handle_event(event);
         }
 
         tracing::info!("Server engine stopped");
-        let result = self
-            .last_error
-            .take()
-            .map_or(Ok(()), |message| Err(EngineError::ListenerTask { message }));
+        let result = self.last_error.take().map_or(Ok(()), Err);
 
         // Drain remaining managed tasks after the event loop exits.
         self.shutdown_token.cancel();
         while let Some(res) = self.tasks.join_next().await {
             if let Err(err) = res {
+                if err.is_cancelled() {
+                    continue;
+                }
                 tracing::warn!("managed task join error during drain: {err}");
             }
         }
@@ -102,7 +133,9 @@ impl Executor {
                 && err.is_panic()
             {
                 tracing::error!("managed task panicked: {err}");
-                let _ = self.last_error.get_or_insert_with(|| format!("task panicked: {err}"));
+                let _ = self.last_error.get_or_insert_with(|| EngineError::ListenerTask {
+                    message: format!("task panicked: {err}"),
+                });
                 self.request_shutdown();
             }
         }
@@ -144,8 +177,9 @@ impl Executor {
 
     fn request_shutdown(&mut self) {
         if !self.shutting_down {
-            tracing::info!("Server engine shutdown requested");
+            tracing::info!(drain_timeout = ?self.drain_timeout, "Server engine shutdown requested");
             self.shutting_down = true;
+            self.drain_deadline = Some(tokio::time::Instant::now() + self.drain_timeout);
             self.shutdown_token.cancel();
         }
     }
