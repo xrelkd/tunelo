@@ -36,4 +36,36 @@ pub enum Error {
 
     #[snafu(display("Bad reply"))]
     BadReply,
+
+    #[snafu(display("Domain name is too long: {len} (max 255)"))]
+    DomainNameTooLong { len: usize },
+
+    #[snafu(display("{field} is too long: {len} (max 255)"))]
+    CredentialTooLong { field: &'static str, len: usize },
+}
+
+impl Error {
+    #[must_use]
+    pub const fn is_io(&self) -> bool {
+        matches!(
+            self,
+            Self::ReadStream { .. } | Self::WriteStream { .. } | Self::BindUdpSocket { .. }
+        )
+    }
+
+    #[must_use]
+    pub const fn is_malformed_message(&self) -> bool {
+        matches!(
+            self,
+            Self::InvalidSocksVersion { .. }
+                | Self::UnsupportedSocksVersion { .. }
+                | Self::InvalidAddressType { .. }
+                | Self::InvalidCommand { .. }
+                | Self::InvalidUserPasswordVersion { .. }
+                | Self::BadRequest
+                | Self::BadReply
+                | Self::DomainNameTooLong { .. }
+                | Self::CredentialTooLong { .. }
+        )
+    }
 }

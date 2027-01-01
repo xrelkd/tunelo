@@ -26,3 +26,19 @@ pub enum Error {
     #[snafu(display("Invalid header value: {value}"))]
     InvalidHeaderValue { value: String },
 }
+
+impl Error {
+    #[must_use]
+    pub const fn is_malformed_request(&self) -> bool {
+        matches!(
+            self,
+            Self::ParseRequest { .. }
+                | Self::NoMethodProvided
+                | Self::InvalidMethod { .. }
+                | Self::NoPathProvided
+                | Self::ParseUrl { .. }
+                | Self::InvalidHeaderName { .. }
+                | Self::InvalidHeaderValue { .. }
+        )
+    }
+}

@@ -163,7 +163,8 @@ mod tests {
 
     #[test]
     fn datagram_from_bytes_reads_payload() {
-        // RSV(2)=0, FRAG=0, ATYP=IPv4, DST.ADDR=127.0.0.1, DST.PORT=8080, DATA=hello
+        // RSV(2)=0, FRAG=0, ATYP=IPv4, DST.ADDR=127.0.0.1, DST.PORT=8080,
+        // DATA=hello
         let mut bytes = vec![0x00, 0x00, 0x00, 0x01, 127, 0, 0, 1, 0x1F, 0x90];
         bytes.extend_from_slice(b"hello");
 
@@ -176,10 +177,8 @@ mod tests {
 
     #[test]
     fn datagram_into_bytes_round_trip_header_and_payload() {
-        let destination = Address::from(SocketAddr::V4(SocketAddrV4::new(
-            Ipv4Addr::LOCALHOST,
-            8080,
-        )));
+        let destination =
+            Address::from(SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 8080)));
         let datagram = Datagram::new(7, destination, BytesMut::from("payload"));
 
         let bytes = datagram.into_bytes();

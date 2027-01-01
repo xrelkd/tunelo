@@ -70,6 +70,9 @@ impl Method {
     #[inline]
     #[must_use]
     pub const fn serialized_len() -> usize { size_of::<u8>() }
+
+    #[must_use]
+    pub const fn is_acceptable(self) -> bool { !matches!(self, Self::NotAcceptable) }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -138,14 +141,38 @@ impl HandshakeRequest {
         Self { methods }
     }
 
-    /// Parses a SOCKS5 negotiation request from the reader.
+    /// Parses a full SOCKS5 negotiation request (including version byte) from
+    /// the reader.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if:
+    /// - Cannot read from stream ([`Error::ReadStream`])
+    /// - Unsupported/invalid SOCKS version ([`Error::InvalidSocksVersion`])
+    /// - Bad request ([`Error::BadRequest`])
+    pub async fn from_reader<R>(client: &mut R) -> Result<Self, Error>
+    where
+        R: AsyncRead + Unpin,
+    {
+        let version =
+            SocksVersion::try_from(client.read_u8().await.context(error::ReadStreamSnafu)?)?;
+        if version != SocksVersion::V5 {
+            return Err(Error::UnsupportedSocksVersion { version });
+        }
+        Self::from_payload_reader(client).await
+    }
+
+    /// Parses a SOCKS5 negotiation request payload from the reader.
+    ///
+    /// This expects the SOCKS version byte to have already been consumed by the
+    /// dispatcher.
     ///
     /// # Errors
     ///
     /// Returns an error if:
     /// - Cannot read from stream ([`Error::ReadStream`])
     /// - Bad request ([`Error::BadRequest`])
-    pub async fn from_reader<R>(client: &mut R) -> Result<Self, Error>
+    pub async fn from_payload_reader<R>(client: &mut R) -> Result<Self, Error>
     where
         R: AsyncRead + Unpin,
     {
@@ -263,6 +290,26 @@ pub struct UserPasswordHandshakeRequest {
 }
 
 impl UserPasswordHandshakeRequest {
+    /// Creates a username/password subnegotiation request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::CredentialTooLong`] when username or password exceeds
+    /// 255 bytes.
+    /// Returns [`Error::BadRequest`] when username or password is empty.
+    pub fn new(user_name: Vec<u8>, password: Vec<u8>) -> Result<Self, Error> {
+        if user_name.is_empty() || password.is_empty() {
+            return Err(Error::BadRequest);
+        }
+        if user_name.len() > u8::MAX as usize {
+            return Err(Error::CredentialTooLong { field: "username", len: user_name.len() });
+        }
+        if password.len() > u8::MAX as usize {
+            return Err(Error::CredentialTooLong { field: "password", len: password.len() });
+        }
+        Ok(Self { version: UserPasswordVersion::V1, user_name, password })
+    }
+
     #[inline]
     #[must_use]
     pub const fn serialized_len(&self) -> usize {
@@ -624,6 +671,12 @@ impl ReplyField {
     #[inline]
     #[must_use]
     pub const fn serialized_len() -> usize { size_of::<u8>() }
+
+    #[must_use]
+    pub const fn is_success(self) -> bool { matches!(self, Self::Success) }
+
+    #[must_use]
+    pub const fn is_known(self) -> bool { !matches!(self, Self::Unknown) }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -684,6 +737,9 @@ impl UserPasswordStatus {
     #[inline]
     #[must_use]
     pub const fn serialized_len() -> usize { size_of::<u8>() }
+
+    #[must_use]
+    pub const fn is_success(self) -> bool { matches!(self, Self::Success) }
 }
 
 #[cfg(test)]

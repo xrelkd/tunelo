@@ -95,14 +95,38 @@ where
 }
 
 impl Request {
-    /// Parses a SOCKS4 request from the reader.
+    /// Parses a full SOCKS4 request (including version byte) from the reader.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if:
+    /// - Cannot read from stream ([`Error::ReadStream`])
+    /// - Invalid/unsupported SOCKS version ([`Error::InvalidSocksVersion`])
+    /// - Invalid command byte ([`Error::InvalidCommand`])
+    /// - Request payload is malformed ([`Error::BadRequest`])
+    pub async fn from_reader<R>(rdr: &mut R) -> Result<Self, Error>
+    where
+        R: AsyncRead + Unpin,
+    {
+        let version = rdr.read_u8().await.context(error::ReadStreamSnafu)?;
+        if version != consts::SOCKS4_VERSION {
+            return Err(Error::InvalidSocksVersion { version });
+        }
+        Self::from_payload_reader(rdr).await
+    }
+
+    /// Parses a SOCKS4 request payload from the reader.
+    ///
+    /// This expects the SOCKS version byte to have already been consumed by the
+    /// dispatcher.
     ///
     /// # Errors
     ///
     /// Returns an error if:
     /// - Cannot read from stream ([`Error::ReadStream`])
     /// - Invalid command byte ([`Error::InvalidCommand`])
-    pub async fn from_reader<R>(rdr: &mut R) -> Result<Self, Error>
+    /// - Request payload is malformed ([`Error::BadRequest`])
+    pub async fn from_payload_reader<R>(rdr: &mut R) -> Result<Self, Error>
     where
         R: AsyncRead + Unpin,
     {
@@ -280,10 +304,7 @@ mod tests {
             id: b"user".to_vec(),
         };
 
-        // `to_bytes()` includes the SOCKS version byte, while `from_reader()` expects
-        // the version to have been consumed by the dispatcher.
-        let bytes = request.clone().into_bytes();
-        let mut cursor = std::io::Cursor::new(&bytes[1..]);
+        let mut cursor = std::io::Cursor::new(request.clone().into_bytes());
         let parsed = Request::from_reader(&mut cursor).await.unwrap();
 
         assert_eq!(parsed.command, Command::TcpConnect);
@@ -300,8 +321,7 @@ mod tests {
             id: b"".to_vec(),
         };
 
-        let bytes = request.to_bytes();
-        let mut cursor = std::io::Cursor::new(&bytes[1..]);
+        let mut cursor = std::io::Cursor::new(request.to_bytes());
         let parsed = Request::from_reader(&mut cursor).await.unwrap();
 
         assert_eq!(parsed.command, Command::TcpConnect);
