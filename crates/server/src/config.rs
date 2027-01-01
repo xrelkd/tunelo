@@ -8,7 +8,8 @@ use tunelo_protocol::socks::SocksVersion;
 pub struct ServerConfig {
     pub shutdown: ShutdownConfig,
     pub listeners: Vec<ListenerConfig>,
-    pub upstream: UpstreamConfig,
+    /// Optional upstream proxy chain. `None` means direct connections.
+    pub upstream: Option<UpstreamConfig>,
 }
 
 #[derive(Clone, Debug)]
@@ -39,14 +40,12 @@ pub struct HttpListenerConfig {
     pub listen: SocketAddr,
 }
 
-#[derive(Clone, Debug, Default)]
+/// Upstream proxy chain configuration.
+///
+/// When present in [`ServerConfig`], outbound connections are routed through
+/// these proxies in order.
+#[derive(Clone, Debug)]
 pub struct UpstreamConfig {
-    /// Ordered upstream proxy endpoints.
-    /// Empty means direct connection.
+    /// Ordered upstream proxy endpoints (non-empty).
     pub proxies: Vec<ProxyEndpoint>,
-}
-
-impl UpstreamConfig {
-    #[must_use]
-    pub const fn is_direct(&self) -> bool { self.proxies.is_empty() }
 }
