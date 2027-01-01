@@ -5,6 +5,10 @@ fn default_template_deserializes() {
     let cfg: Config = serde_yaml::from_slice(super::DEFAULT_SERVER_YAML)
         .expect("embedded server yaml should parse");
     assert_eq!(cfg.log.level, "info");
+    assert!(cfg.log.emit_journald);
+    assert!(!cfg.log.emit_stdout);
+    assert!(!cfg.log.emit_stderr);
+    assert!(cfg.log.file_path.is_none());
     assert!(!cfg.server.listeners.is_empty());
 }
 

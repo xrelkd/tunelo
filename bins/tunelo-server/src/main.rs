@@ -7,7 +7,7 @@ use std::{
 };
 
 use clap::{CommandFactory, Parser, Subcommand};
-use tunelo_cli_common::{config as common_config, logging};
+use tunelo_cli_common::config as common_config;
 use tunelo_server::config as domain;
 
 use crate::{config::Config, error::Error};
@@ -86,7 +86,7 @@ fn run() -> Result<(), Error> {
         Commands::Serve { config } => {
             let path = config::resolve_config_path(config.as_deref().or(cli.config.as_deref()));
             let cfg = load_config(&path)?;
-            logging::init(&cfg.log.level);
+            cfg.log.init();
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .thread_name("tunelo-server")
                 .enable_all()

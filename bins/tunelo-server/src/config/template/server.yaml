@@ -8,6 +8,14 @@
 log:
   # tracing filter, e.g. "info", "debug", "tunelo_server=debug"
   level: info
+  # emit logs to systemd-journald
+  emit_journald: true
+  # emit logs to stdout
+  emit_stdout: false
+  # emit logs to stderr
+  emit_stderr: false
+  # optional log file path (append mode)
+  # file_path: /var/log/tunelo/server.log
 
 server:
   shutdown:

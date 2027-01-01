@@ -1,5 +1,4 @@
 mod listener;
-mod log;
 mod server;
 mod shutdown;
 mod upstream;
@@ -9,9 +8,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use tunelo_server::config as domain;
 
-pub use self::{
-    listener::ListenerConfig, log::LogConfig, server::ServerSection, upstream::UpstreamConfig,
-};
+pub use self::{listener::ListenerConfig, server::ServerSection, upstream::UpstreamConfig};
+pub use tunelo_cli_common::logging::LogConfig;
 
 pub const DEFAULT_SERVER_YAML: &[u8] = include_bytes!("template/server.yaml");
 
