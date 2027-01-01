@@ -15,11 +15,12 @@ name = "tunelo"
 [workspace]
 resolver = "2"
 members = [
-  "tunelo",
+  "bins/tunelo-server",
+  "bins/tunelo-checker",
 
   "crates/base",
   "crates/checker",
-  "crates/cli",
+  "crates/cli-common",
   "crates/client",
   "crates/filter",
   "crates/protocol",
@@ -47,16 +48,16 @@ tokio-rustls = { version = "0.26", default-features = false, features = [
   "ring",
   "tls12",
 ] }
+tokio-util = { version = "0.7", features = ["rt"] }
 
 serde      = { version = "1", features = ["derive"] }
 serde_json = "1"
-toml       = "1.1"
+serde_yaml = "0.9"
 
 byteorder          = "1"
 bytes              = "1"
 clap               = { version = "4", features = ["derive", "env"] }
 clap_complete      = "4"
-comfy-table        = "8"
 http               = "1.4"
 httparse           = "1"
 rustls-pki-types   = "1"
@@ -65,14 +66,14 @@ trust-dns-resolver = "0.23"
 url                = "2"
 webpki-roots       = "1.0"
 
-tunelo-base      = { path = "./crates/base" }
-tunelo-checker   = { path = "./crates/checker" }
-tunelo-cli       = { path = "./crates/cli" }
-tunelo-client    = { path = "./crates/client" }
-tunelo-filter    = { path = "./crates/filter" }
-tunelo-protocol  = { path = "./crates/protocol" }
-tunelo-server    = { path = "./crates/server" }
-tunelo-transport = { path = "./crates/transport" }
+tunelo-base       = { path = "./crates/base" }
+tunelo-checker    = { path = "./crates/checker" }
+tunelo-cli-common = { path = "./crates/cli-common" }
+tunelo-client     = { path = "./crates/client" }
+tunelo-filter     = { path = "./crates/filter" }
+tunelo-protocol   = { path = "./crates/protocol" }
+tunelo-server     = { path = "./crates/server" }
+tunelo-transport  = { path = "./crates/transport" }
 
 [workspace.lints.cargo]
 # Allowed because this workspace intentionally uses kebab-case package names.

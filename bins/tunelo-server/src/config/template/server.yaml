@@ -1,0 +1,37 @@
+# tunelo-server configuration
+#
+# System service default path: /etc/tunelo/server.yaml
+# User-compat path:            ~/.config/tunelo/tunelo-server.yaml
+#
+# Precedence: --config > $TUNELO_SERVER_CONFIG > /etc/tunelo/server.yaml > ~/.config/tunelo/tunelo-server.yaml
+
+log:
+  # tracing filter, e.g. "info", "debug", "tunelo_server=debug"
+  level: info
+
+server:
+  shutdown:
+    # Graceful drain timeout for in-flight connections.
+    drain_timeout_ms: 30000
+
+  listeners:
+    - name: socks-main
+      kind: socks
+      listen: "127.0.0.1:1080"
+      protocols: ["socks4a", "socks5"]
+      # SOCKS inbound currently supports CONNECT only.
+      # UDP ASSOCIATE / TCP BIND are not supported.
+
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:8080"
+
+upstream:
+  # direct | chain
+  mode: direct
+  chain: []
+  # chain example (outbound proxy chain, in order):
+  # mode: chain
+  # chain:
+  #   - "socks5://127.0.0.1:9001"
+  #   - "http://127.0.0.1:9002"
