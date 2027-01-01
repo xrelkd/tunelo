@@ -3,7 +3,7 @@ use std::{
     net::{IpAddr, SocketAddr},
 };
 
-use tunelo_base::common::HostAddress;
+use tunelo_base::HostAddress;
 
 use crate::{FilterAction, FilterMode, HostFilter};
 
@@ -64,7 +64,7 @@ impl SimpleFilter {
     pub fn add_host_address(&mut self, addr: HostAddress) {
         match addr {
             HostAddress::Socket(socket) => self.add_socket(socket),
-            HostAddress::DomainName(host, port) => self.add_host(&host, port),
+            HostAddress::DomainName { host, port } => self.add_host(&host, port),
         }
     }
 

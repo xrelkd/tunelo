@@ -3,7 +3,7 @@ mod simple;
 
 use std::net::{IpAddr, SocketAddr};
 
-use tunelo_base::common::{HostAddress, ProxyHost, ProxyStrategy};
+use tunelo_base::{HostAddress, ProxyEndpoint, Route};
 
 pub use self::{composer::ComposerFilter, simple::SimpleFilter};
 
@@ -24,7 +24,7 @@ pub trait HostFilter: Send + Sync {
     fn filter_host_address(&self, addr: &HostAddress) -> FilterAction {
         match addr {
             HostAddress::Socket(socket) => self.filter_socket(socket),
-            HostAddress::DomainName(host, port) => self.filter_host(host, *port),
+            HostAddress::DomainName { host, port } => self.filter_host(host, *port),
         }
     }
 
@@ -38,25 +38,13 @@ pub trait HostFilter: Send + Sync {
 
     fn filter_port(&self, port: u16) -> FilterAction;
 
-    fn check_proxy_strategy(&self, strategy: &ProxyStrategy) -> (bool, Vec<HostAddress>) {
-        match strategy {
-            ProxyStrategy::Single(proxy) => {
-                if self.filter_host_address(&proxy.host_address()) == FilterAction::Deny {
-                    return (false, vec![proxy.host_address()]);
-                }
-            }
-            ProxyStrategy::Chained(proxies) => {
-                let denied: Vec<_> = proxies
-                    .iter()
-                    .filter(|proxy| {
-                        self.filter_host_address(&proxy.host_address()) == FilterAction::Deny
-                    })
-                    .map(ProxyHost::host_address)
-                    .collect();
-                return (denied.is_empty(), denied);
-            }
-        }
-
-        (true, vec![])
+    fn check_route(&self, route: &Route) -> (bool, Vec<HostAddress>) {
+        let denied: Vec<_> = route
+            .hops()
+            .iter()
+            .filter(|proxy| self.filter_host_address(&proxy.host_address()) == FilterAction::Deny)
+            .map(ProxyEndpoint::host_address)
+            .collect();
+        (denied.is_empty(), denied)
     }
 }
