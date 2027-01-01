@@ -21,7 +21,7 @@ async fn serves_socks5_and_http_listeners() {
                 drain_timeout: Duration::from_secs(2),
             },
             listeners: vec![socks5_listener("socks", socks_port), http_listener("http", http_port)],
-            upstream: tunelo_server::config::UpstreamConfig::default(),
+            upstream: None,
         };
         (config, (socks_port, http_port))
     });

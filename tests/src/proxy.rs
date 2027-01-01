@@ -6,7 +6,6 @@ use tunelo_protocol::socks::SocksVersion;
 use tunelo_server::{
     config::{
         HttpListenerConfig, ListenerConfig, ServerConfig, ShutdownConfig, SocksListenerConfig,
-        UpstreamConfig,
     },
     engine::ServerBuilder,
 };
@@ -104,7 +103,7 @@ pub fn direct_server_config(listener: ListenerConfig) -> ServerConfig {
     ServerConfig {
         shutdown: ShutdownConfig { drain_timeout: Duration::from_secs(2) },
         listeners: vec![listener],
-        upstream: UpstreamConfig::default(),
+        upstream: None,
     }
 }
 
