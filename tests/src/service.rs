@@ -135,7 +135,8 @@ async fn handle_http_connection(
 
     let method = req.method.unwrap_or("GET");
     let path = req.path.unwrap_or("/");
-    let (route, _query) = path.split_once('?').unwrap_or((path, ""));
+    let (raw_route, _query) = path.split_once('?').unwrap_or((path, ""));
+    let route = normalize_route(raw_route);
 
     match (method, route) {
         ("GET" | "HEAD", "/ping") => {
@@ -230,6 +231,14 @@ fn resolve_static_path(root: &std::path::Path, request_path: &str) -> Option<Pat
         return None;
     }
     Some(root.join(clean))
+}
+
+fn normalize_route(path: &str) -> &str {
+    if let Some(rest) = path.strip_prefix("http://").or_else(|| path.strip_prefix("https://")) {
+        // Absolute-form request URI (common when sent to an HTTP proxy).
+        return rest.find('/').map_or("/", |idx| &rest[idx..]);
+    }
+    path
 }
 
 fn content_type_for(path: &std::path::Path) -> &'static str {

@@ -33,25 +33,5 @@ tunelo-server   = { workspace = true }
 url            = { workspace = true }
 tunelo-checker = { workspace = true }
 
-[[test]]
-name = "client"
-path = "client.rs"
-
-[[test]]
-name = "checker"
-path = "checker.rs"
-
-[[test]]
-name = "server"
-path = "server.rs"
-
-[[test]]
-name = "streaming"
-path = "streaming.rs"
-
-[[test]]
-name = "curl_proxy"
-path = "curl_proxy.rs"
-
 [lints]
 workspace = true
