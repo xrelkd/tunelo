@@ -1,3 +1,4 @@
+mod api;
 mod connector;
 // FIXME: uncomment this
 // mod datagram;
@@ -7,6 +8,7 @@ mod listener;
 mod stream;
 
 pub use self::{
+    api::{ClientBuilder, ProxyClient, ProxyRoute, ProxyTcpStream},
     connector::ProxyConnector,
     // FIXME: uncomment this
     // datagram::{ProxyDatagram, Socks5Datagram},
