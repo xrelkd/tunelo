@@ -6,7 +6,7 @@ use tokio::{
     task::JoinSet,
 };
 use tokio_util::sync::CancellationToken;
-use tunelo_base::{authentication::AuthenticationManager, common::ProxyStrategy};
+use tunelo_base::Route;
 use tunelo_filter::SimpleFilter;
 use tunelo_transport::{
     Transport, TrustDnsResolver,
@@ -14,6 +14,7 @@ use tunelo_transport::{
 };
 
 use crate::{
+    authentication::AuthenticationManager,
     config as domain,
     engine::{
         error::EngineError,
@@ -203,13 +204,10 @@ fn spawn_listeners(
         domain::UpstreamMode::Direct => Arc::new(Transport::direct(resolver, filter)),
         domain::UpstreamMode::Chain => {
             let hosts = config.upstream.chain.clone();
-            let strategy = if hosts.len() == 1 {
-                ProxyStrategy::Single(hosts[0].clone())
-            } else {
-                ProxyStrategy::Chained(hosts)
-            };
+            let route = Route::try_new(hosts)
+                .map_err(|source| EngineError::InvalidUpstreamRoute { source })?;
             Arc::new(
-                Transport::proxy(resolver, filter, Arc::new(strategy))
+                Transport::proxy(resolver, filter, &route)
                     .map_err(|source| EngineError::Transport { source })?,
             )
         }

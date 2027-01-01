@@ -15,6 +15,9 @@ pub enum EngineError {
     #[snafu(display("Listener task failed: {message}"))]
     ListenerTask { message: String },
 
+    #[snafu(display("Invalid upstream route: {source}"))]
+    InvalidUpstreamRoute { source: tunelo_base::RouteError },
+
     #[snafu(display("Server engine already stopped"))]
     Stopped,
 }

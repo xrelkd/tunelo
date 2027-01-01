@@ -9,11 +9,14 @@ use tokio::{
     io::{AsyncRead, AsyncWrite, AsyncWriteExt},
     sync::Mutex,
 };
-use tunelo_base::{authentication::AuthenticationManager, common::HostAddress};
+use tunelo_base::HostAddress;
 use tunelo_protocol::socks::v4::{Command, Reply, Request};
 use tunelo_transport::Transport;
 
-use crate::inbound::socks::{Error, error};
+use crate::{
+    authentication::AuthenticationManager,
+    inbound::socks::{Error, error},
+};
 
 /// SOCKS4/4a CONNECT-only inbound handler.
 pub struct Handler<ClientStream, TransportStream> {
@@ -61,7 +64,7 @@ where
                         tracing::info!("Remote host {} is connected", remote_host);
                         let remote_addr = match addr {
                             HostAddress::Socket(SocketAddr::V4(addr)) => addr,
-                            HostAddress::Socket(_) | HostAddress::DomainName(..) => {
+                            HostAddress::Socket(_) | HostAddress::DomainName { .. } => {
                                 SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0)
                             }
                         };

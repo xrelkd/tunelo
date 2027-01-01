@@ -7,11 +7,13 @@ use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     sync::Mutex,
 };
-use tunelo_base::authentication::AuthenticationManager;
 use tunelo_protocol::http as proto_http;
 use tunelo_transport::Transport;
 
-use crate::inbound::http::{Error, error};
+use crate::{
+    authentication::AuthenticationManager,
+    inbound::http::{Error, error},
+};
 
 const INITIAL_BUF_SIZE: usize = 256;
 const BUF_ADDITIONAL_SIZE: usize = 128;

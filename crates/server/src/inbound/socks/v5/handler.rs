@@ -5,10 +5,7 @@ use tokio::{
     io::{AsyncRead, AsyncWrite, AsyncWriteExt},
     sync::Mutex,
 };
-use tunelo_base::{
-    authentication::{Authentication, AuthenticationManager},
-    common::HostAddress,
-};
+use tunelo_base::HostAddress;
 use tunelo_protocol::socks::{
     Address,
     v5::{
@@ -18,7 +15,10 @@ use tunelo_protocol::socks::{
 };
 use tunelo_transport::Transport;
 
-use crate::inbound::socks::{Error, error};
+use crate::{
+    authentication::{Authentication, AuthenticationManager},
+    inbound::socks::{Error, error},
+};
 
 /// SOCKS5 CONNECT-only inbound handler.
 pub struct Handler<ClientStream, TransportStream> {
@@ -111,8 +111,16 @@ where
             .context(error::ParseHandshakeRequestSnafu)?;
         tracing::debug!("Received {req:?}");
 
-        let supported_method: Method =
-            self.authentication_manager.lock().await.supported_method(&client_addr).into();
+        let selected_method =
+            self.authentication_manager.lock().await.supported_method(&client_addr);
+        let supported_method = match selected_method {
+            crate::authentication::AuthenticationMethod::NoAuthentication => {
+                Method::NoAuthentication
+            }
+            crate::authentication::AuthenticationMethod::UsernamePassword => {
+                Method::UsernamePassword
+            }
+        };
 
         if !req.contains_method(supported_method) {
             let reply = HandshakeReply::new(Method::NotAcceptable);

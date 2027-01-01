@@ -4,11 +4,13 @@ use tokio::{
     io::{AsyncRead, AsyncWrite},
     sync::Mutex,
 };
-use tunelo_base::authentication::AuthenticationManager;
 use tunelo_protocol::socks::SocksVersion;
 use tunelo_transport::Transport;
 
-use crate::inbound::socks::{Error, v4, v5};
+use crate::{
+    authentication::AuthenticationManager,
+    inbound::socks::{Error, v4, v5},
+};
 
 /// SOCKS inbound handler (CONNECT-only).
 pub struct Handler<ClientStream, TransportStream> {

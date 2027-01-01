@@ -1,6 +1,6 @@
 use std::{net::SocketAddr, time::Duration};
 
-use tunelo_base::common::ProxyHost;
+use tunelo_base::ProxyEndpoint;
 use tunelo_protocol::socks::SocksVersion;
 
 /// Runtime configuration for the server engine (no serde).
@@ -42,7 +42,7 @@ pub struct HttpListenerConfig {
 #[derive(Clone, Debug, Default)]
 pub struct UpstreamConfig {
     pub mode: UpstreamMode,
-    pub chain: Vec<ProxyHost>,
+    pub chain: Vec<ProxyEndpoint>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

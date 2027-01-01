@@ -1,5 +1,5 @@
 use snafu::Snafu;
-use tunelo_base::common::HostAddress;
+use tunelo_base::HostAddress;
 use tunelo_protocol::{
     self,
     socks::{SocksCommand, SocksVersion, v5::Method},
