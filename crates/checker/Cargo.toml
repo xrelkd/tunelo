@@ -14,8 +14,15 @@ keywords.workspace     = true
 [dependencies]
 tracing = { workspace = true }
 
-futures      = { workspace = true }
-tokio        = { workspace = true, features = ["io-util", "net", "time"] }
+futures = { workspace = true }
+tokio-util = { workspace = true }
+tokio = { workspace = true, features = [
+  "io-util",
+  "net",
+  "rt",
+  "sync",
+  "time",
+] }
 tokio-rustls = { workspace = true }
 
 bytes            = { workspace = true }
@@ -30,3 +37,7 @@ tunelo-client = { workspace = true }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+url   = { workspace = true }
