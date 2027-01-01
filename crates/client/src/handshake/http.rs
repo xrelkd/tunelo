@@ -1,15 +1,15 @@
 use bytes::BytesMut;
 use snafu::ResultExt;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tunelo_base::common::HostAddress;
+use tunelo_base::HostAddress;
 
-use crate::handshake::{ClientHandshake, Error, error};
+use crate::handshake::{Handshake, HandshakeError, error};
 
 const INITIAL_BUF_SIZE: usize = 128;
 const BUF_ADDITIONAL_SIZE: usize = 128;
 const MAX_BUF_SIZE: usize = 512;
 
-impl<Stream> ClientHandshake<Stream>
+impl<Stream> Handshake<Stream>
 where
     Stream: Unpin + Send + Sync + AsyncRead + AsyncWrite,
 {
@@ -18,20 +18,12 @@ where
     ///
     /// # Errors
     ///
-    /// Returns an error if:
-    /// - Cannot build HTTP request ([`Error::BuildHttpRequest`])
-    /// - Cannot write to stream ([`Error::WriteStream`])
-    /// - Invalid or bad HTTP response ([`Error::BadHttpResponse`],
-    ///   [`Error::HttpResponseTooLarge`])
-    /// - Proxy rejects the request ([`Error::ProxyRejected`])
+    /// Returns an error if the handshake fails.
     pub async fn handshake_http_tunnel(
         &mut self,
         target_host: &HostAddress,
         user_agent: Option<&str>,
-    ) -> Result<(), Error>
-    where
-        Stream: AsyncRead + AsyncWrite + Unpin,
-    {
+    ) -> Result<(), HandshakeError> {
         let request = {
             use std::fmt::Write;
             let host = target_host.to_string();
@@ -60,7 +52,7 @@ where
                         ));
                         continue;
                     }
-                    return Err(Error::HttpResponseTooLarge);
+                    return Err(HandshakeError::HttpResponseTooLarge);
                 }
                 Some(msg) => break msg,
             }
@@ -68,7 +60,7 @@ where
 
         match msg.status_code {
             200 => Ok(()),
-            _ => Err(Error::HostUnreachable),
+            status_code => Err(HandshakeError::HttpConnectRejected { status_code }),
         }
     }
 }
@@ -77,14 +69,14 @@ struct ParsedMessage {
     status_code: u16,
 }
 
-fn parse_header(buf: &mut BytesMut) -> Result<Option<ParsedMessage>, Error> {
+fn parse_header(buf: &mut BytesMut) -> Result<Option<ParsedMessage>, HandshakeError> {
     let mut headers = [httparse::EMPTY_HEADER; 32];
     let mut response = httparse::Response::new(&mut headers);
     match response.parse(&buf[..]) {
-        Err(source) => Err(Error::ParseHttpResponse { source }),
+        Err(source) => Err(HandshakeError::ParseHttpResponse { source }),
         Ok(httparse::Status::Partial) => Ok(None),
         Ok(httparse::Status::Complete(parsed_len)) => {
-            let status_code = response.code.ok_or(Error::NoHttpResponseCode)?;
+            let status_code = response.code.ok_or(HandshakeError::NoHttpResponseCode)?;
             let _header_buf = buf.split_to(parsed_len).freeze();
             Ok(Some(ParsedMessage { status_code }))
         }

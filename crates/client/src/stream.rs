@@ -1,61 +1,63 @@
-use std::sync::Arc;
+use std::{
+    io,
+    pin::Pin,
+    task::{Context, Poll},
+};
 
-use tokio::net::TcpStream;
-use tunelo_base::common::{HostAddress, ProxyHost, ProxyStrategy};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
-use crate::{Error, ProxyConnector};
-
+/// A stream connected through a proxy route.
+///
+/// The inner stream has already completed the proxy handshake.
 #[derive(Debug)]
-pub struct ProxyStream {
-    socket: TcpStream,
-    strategy: Arc<ProxyStrategy>,
+pub struct ProxiedStream<S> {
+    pub(crate) inner: S,
 }
 
-impl ProxyStream {
-    #[inline]
-    pub const fn from_raw(socket: TcpStream, strategy: Arc<ProxyStrategy>) -> Self {
-        Self { socket, strategy }
-    }
-
-    /// Connects to the target host through a single proxy.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if connection to the proxy fails.
-    #[inline]
-    pub async fn connect_with_proxy(
-        proxy_host: &ProxyHost,
-        host: &HostAddress,
-    ) -> Result<Self, Error> {
-        let strategy = Arc::new(ProxyStrategy::Single(proxy_host.clone()));
-        ProxyConnector::new(strategy)?.connect(host).await
-    }
-
-    /// Connects to the target host through a chain of proxies.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if connection to any proxy in the chain fails.
-    #[inline]
-    pub async fn connect_with_proxy_chain(
-        proxies: Vec<ProxyHost>,
-        host: &HostAddress,
-    ) -> Result<Self, Error> {
-        let strategy = Arc::new(ProxyStrategy::Chained(proxies));
-        ProxyConnector::new(strategy)?.connect(host).await
-    }
-
-    #[inline]
-    pub fn into_inner(self) -> TcpStream { self.socket }
-
-    #[inline]
-    pub fn proxy_strategy(&self) -> &ProxyStrategy { &self.strategy }
+impl<S> ProxiedStream<S> {
+    /// Returns the underlying stream.
+    #[must_use]
+    pub fn into_inner(self) -> S { self.inner }
 }
 
-impl AsMut<TcpStream> for ProxyStream {
-    fn as_mut(&mut self) -> &mut TcpStream { &mut self.socket }
+impl<S> AsRef<S> for ProxiedStream<S> {
+    fn as_ref(&self) -> &S { &self.inner }
 }
 
-impl AsRef<TcpStream> for ProxyStream {
-    fn as_ref(&self) -> &TcpStream { &self.socket }
+impl<S> AsMut<S> for ProxiedStream<S> {
+    fn as_mut(&mut self) -> &mut S { &mut self.inner }
+}
+
+impl<S> AsyncRead for ProxiedStream<S>
+where
+    S: AsyncRead + Unpin,
+{
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.inner).poll_read(cx, buf)
+    }
+}
+
+impl<S> AsyncWrite for ProxiedStream<S>
+where
+    S: AsyncWrite + Unpin,
+{
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.inner).poll_write(cx, buf)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
 }

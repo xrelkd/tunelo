@@ -1,19 +1,13 @@
-mod api;
+mod client;
 mod connector;
-// FIXME: uncomment this
-// mod datagram;
-pub mod error;
+mod error;
 mod handshake;
-mod listener;
 mod stream;
 
+pub use tunelo_base::Route;
+
 pub use self::{
-    api::{ClientBuilder, ProxyClient, ProxyRoute, ProxyTcpStream},
-    connector::ProxyConnector,
-    // FIXME: uncomment this
-    // datagram::{ProxyDatagram, Socks5Datagram},
+    client::{ClientBuilder, ProxyClient},
     error::Error,
-    handshake::ClientHandshake,
-    listener::{ProxyListener, Socks5Listener},
-    stream::ProxyStream,
+    stream::ProxiedStream,
 };

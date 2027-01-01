@@ -1,11 +1,11 @@
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tunelo_base::common::{HostAddress, ProxyHost};
-use tunelo_client::{ProxyClient, ProxyRoute};
+use tunelo_base::{HostAddress, ProxyEndpoint};
+use tunelo_client::{ProxyClient, Route};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let proxy: ProxyHost = "http://127.0.0.1:8080".parse()?;
-    let client = ProxyClient::builder().build(ProxyRoute::single(proxy));
+    let proxy: ProxyEndpoint = "http://127.0.0.1:8080".parse()?;
+    let client = ProxyClient::builder().build(Route::single(proxy));
 
     let target = HostAddress::new("example.com", 80);
     let mut stream = client.connect_tcp(target).await?;
