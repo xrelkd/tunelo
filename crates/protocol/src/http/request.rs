@@ -58,7 +58,15 @@ pub fn parse_request(buf: &mut BytesMut) -> Result<Option<ParsedRequest>> {
             };
 
             let url = match request.path {
-                Some(p) => Url::from_str(p).context(error::ParseUrlSnafu)?,
+                Some(p) => {
+                    if method == Method::CONNECT {
+                        // CONNECT uses authority-form (`host:port`), not an
+                        // absolute URI.
+                        Url::from_str(&format!("http://{p}")).context(error::ParseUrlSnafu)?
+                    } else {
+                        Url::from_str(p).context(error::ParseUrlSnafu)?
+                    }
+                }
                 None => return Err(Error::NoPathProvided),
             };
 
@@ -95,5 +103,16 @@ mod tests {
         assert_eq!(req.method, Method::CONNECT);
         let host = req.host_address().unwrap();
         assert_eq!(host.to_string(), "example.com:443");
+    }
+
+    #[test]
+    fn parses_connect_request_target_with_ipv4() {
+        let mut buf = BytesMut::from(
+            "CONNECT 127.0.0.1:8080 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\n\r\n".as_bytes(),
+        );
+        let req = parse_request(&mut buf).unwrap().unwrap();
+        assert_eq!(req.method, Method::CONNECT);
+        let host = req.host_address().unwrap();
+        assert_eq!(host.to_string(), "127.0.0.1:8080");
     }
 }
