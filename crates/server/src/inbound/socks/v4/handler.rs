@@ -49,7 +49,8 @@ where
     ) -> Result<(), Error> {
         tracing::info!("Receive request from {peer_addr}");
 
-        let request = Request::from_reader(&mut stream).await.context(error::ParseRequestSnafu)?;
+        let request =
+            Request::from_payload_reader(&mut stream).await.context(error::ParseRequestSnafu)?;
 
         match request.command {
             Command::TcpConnect => {

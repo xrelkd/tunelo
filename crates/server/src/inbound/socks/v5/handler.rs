@@ -106,7 +106,7 @@ where
         client: &mut ClientStream,
         client_addr: SocketAddr,
     ) -> Result<(), Error> {
-        let req = HandshakeRequest::from_reader(client)
+        let req = HandshakeRequest::from_payload_reader(client)
             .await
             .context(error::ParseHandshakeRequestSnafu)?;
         tracing::debug!("Received {req:?}");

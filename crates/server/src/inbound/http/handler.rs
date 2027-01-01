@@ -83,10 +83,8 @@ where
             Ok((mut remote_socket, addr)) => {
                 match msg.method {
                     Method::CONNECT => {
-                        const ESTABLISHED_RESPONSE: &[u8] =
-                            b"HTTP/1.1 200 Connection Established\r\n\r\n";
                         let _n = client_stream
-                            .write(ESTABLISHED_RESPONSE)
+                            .write(proto_http::CONNECT_ESTABLISHED)
                             .await
                             .context(error::WriteStreamSnafu)?;
                     }
@@ -122,23 +120,10 @@ where
         status_code: StatusCode,
     ) -> Result<(), Error> {
         let _unused = stream
-            .write(status_code.status_line().as_bytes())
+            .write(proto_http::status_line(status_code).as_bytes())
             .await
             .context(error::WriteStreamSnafu)?;
         stream.shutdown().await.context(error::ShutdownSnafu)?;
         Ok(())
-    }
-}
-
-trait StatusCodeExt {
-    fn status_line(&self) -> String;
-}
-
-impl StatusCodeExt for StatusCode {
-    fn status_line(&self) -> String {
-        self.canonical_reason().map_or_else(
-            || format!("HTTP/1.1 {}\r\n\r\n", self.as_u16()),
-            |reason| format!("HTTP/1.1 {} {}\r\n\r\n", self.as_u16(), reason),
-        )
     }
 }
