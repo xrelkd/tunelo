@@ -4,11 +4,11 @@ use serde::{Deserialize, Serialize};
 use snafu::Snafu;
 use url::Url;
 
-use crate::common::HostAddress;
+use crate::HostAddress;
 
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
-pub enum ProxyHost {
+pub enum ProxyEndpoint {
     Socks4a {
         host: String,
         port: u16,
@@ -29,7 +29,7 @@ pub enum ProxyHost {
     },
 }
 
-impl ProxyHost {
+impl ProxyEndpoint {
     #[must_use]
     pub fn host(&self) -> &str {
         match self {
@@ -49,11 +49,7 @@ impl ProxyHost {
     }
 
     #[must_use]
-    pub fn host_address(&self) -> HostAddress {
-        let port = self.port();
-        let host = self.host();
-        HostAddress::new(host, port)
-    }
+    pub fn host_address(&self) -> HostAddress { HostAddress::new(self.host(), self.port()) }
 
     #[must_use]
     pub const fn proxy_type_str(&self) -> &str {
@@ -65,28 +61,28 @@ impl ProxyHost {
     }
 }
 
-impl FromStr for ProxyHost {
-    type Err = ProxyHostError;
+impl FromStr for ProxyEndpoint {
+    type Err = ProxyEndpointError;
 
     fn from_str(url: &str) -> Result<Self, Self::Err> {
         let url = Url::parse(url)?;
 
-        let host = url.host_str().ok_or(ProxyHostError::NoHostName)?.to_string();
-        let port = url.port_or_known_default().ok_or(ProxyHostError::NoPortNumber)?;
+        let host = url.host_str().ok_or(ProxyEndpointError::NoHostName)?.to_string();
+        let port = url.port_or_known_default().ok_or(ProxyEndpointError::NoPortNumber)?;
         let username = (!url.username().is_empty()).then_some(url.username().to_string());
         let password = url.password().map(ToString::to_string);
-        let host = match url.scheme() {
+        let endpoint = match url.scheme() {
             "socks4a" | "socks4" => Self::Socks4a { host, port, id: None },
             "socks5" => Self::Socks5 { host, port, username, password },
             "http" => Self::HttpTunnel { host, port, username, password, user_agent: None },
-            scheme => return Err(ProxyHostError::InvalidScheme { scheme: scheme.to_string() }),
+            scheme => return Err(ProxyEndpointError::InvalidScheme { scheme: scheme.to_string() }),
         };
 
-        Ok(host)
+        Ok(endpoint)
     }
 }
 
-impl fmt::Display for ProxyHost {
+impl fmt::Display for ProxyEndpoint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Socks4a { host, port, .. } => write!(f, "socks4a://{host}:{port}"),
@@ -96,14 +92,8 @@ impl fmt::Display for ProxyHost {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
-pub enum ProxyStrategy {
-    Single(ProxyHost),
-    Chained(Vec<ProxyHost>),
-}
-
 #[derive(Debug, Snafu)]
-pub enum ProxyHostError {
+pub enum ProxyEndpointError {
     #[snafu(display("No host name"))]
     NoHostName,
 
@@ -117,18 +107,6 @@ pub enum ProxyHostError {
     InvalidScheme { scheme: String },
 }
 
-impl fmt::Display for ProxyStrategy {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Single(proxy) => write!(f, "{proxy}"),
-            Self::Chained(chain) => {
-                let text = chain.iter().map(ToString::to_string).collect::<Vec<_>>().join(" ➔ ");
-                write!(f, "[{text}]")
-            }
-        }
-    }
-}
-
-impl From<url::ParseError> for ProxyHostError {
+impl From<url::ParseError> for ProxyEndpointError {
     fn from(source: url::ParseError) -> Self { Self::ParseUrlError { source } }
 }

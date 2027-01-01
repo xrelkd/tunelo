@@ -1,6 +1,7 @@
 use std::{
+    borrow::Cow,
     fmt,
-    net::{Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4, SocketAddrV6},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4, SocketAddrV6},
     str::FromStr,
 };
 
@@ -10,22 +11,23 @@ use snafu::{ResultExt, Snafu};
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 pub enum HostAddress {
     Socket(SocketAddr),
-    DomainName(String, u16),
+    DomainName { host: String, port: u16 },
 }
 
 impl PartialEq<(String, u16)> for HostAddress {
     fn eq(&self, other: &(String, u16)) -> bool {
         match self {
-            Self::DomainName(host, port) => host == &other.0 && port == &other.1,
+            Self::DomainName { host, port } => host == &other.0 && port == &other.1,
             Self::Socket(_) => false,
         }
     }
 }
+
 impl PartialEq<SocketAddr> for HostAddress {
     fn eq(&self, other: &SocketAddr) -> bool {
         match self {
             Self::Socket(addr) => addr == other,
-            Self::DomainName(..) => false,
+            Self::DomainName { .. } => false,
         }
     }
 }
@@ -35,14 +37,15 @@ impl HostAddress {
     #[must_use]
     pub fn new(host: &str, port: u16) -> Self {
         host.parse().map_or_else(
-            |_| Self::DomainName(host.to_owned(), port),
+            |_| Self::DomainName { host: host.to_owned(), port },
             |ip| Self::Socket(SocketAddr::new(ip, port)),
         )
     }
 
+    /// Normalizes an IP-literal domain name into a socket address.
     #[inline]
-    pub fn fit(&mut self) {
-        if let Self::DomainName(host, port) = self
+    pub fn normalize_ip(&mut self) {
+        if let Self::DomainName { host, port } = self
             && let Ok(ip) = host.parse()
         {
             *self = Self::Socket(SocketAddr::new(ip, *port));
@@ -51,10 +54,10 @@ impl HostAddress {
 
     #[inline]
     #[must_use]
-    pub fn host(&self) -> String {
+    pub fn host(&self) -> Cow<'_, str> {
         match self {
-            Self::Socket(socket) => socket.ip().to_string(),
-            Self::DomainName(host, _) => host.clone(),
+            Self::Socket(socket) => Cow::Owned(socket.ip().to_string()),
+            Self::DomainName { host, .. } => Cow::Borrowed(host),
         }
     }
 
@@ -63,7 +66,7 @@ impl HostAddress {
     pub const fn port(&self) -> u16 {
         match self {
             Self::Socket(socket) => socket.port(),
-            Self::DomainName(_, port) => *port,
+            Self::DomainName { port, .. } => *port,
         }
     }
 
@@ -73,7 +76,7 @@ impl HostAddress {
             Self::Socket(socket) => {
                 socket.set_port(port);
             }
-            Self::DomainName(_, self_port) => {
+            Self::DomainName { port: self_port, .. } => {
                 *self_port = port;
             }
         }
@@ -89,7 +92,7 @@ impl HostAddress {
 
     #[inline]
     #[must_use]
-    pub const fn empty_domain() -> Self { Self::DomainName(String::new(), 0) }
+    pub const fn empty_domain() -> Self { Self::DomainName { host: String::new(), port: 0 } }
 }
 
 impl From<SocketAddr> for HostAddress {
@@ -108,18 +111,25 @@ impl FromStr for HostAddress {
     type Err = HostAddressError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if let Ok(addr) = s.parse() {
+        if let Ok(addr) = s.parse::<SocketAddr>() {
             return Ok(Self::Socket(addr));
         }
 
-        let parts: Vec<_> = s.split(':').collect();
-        if parts.len() != 2 {
+        let (host, port) = s
+            .rsplit_once(':')
+            .ok_or_else(|| HostAddressError::InvalidFormat { addr: s.to_owned() })?;
+        if host.is_empty() {
             return Err(HostAddressError::InvalidFormat { addr: s.to_owned() });
         }
 
-        let host = parts[0].to_owned();
-        let port = parts[1].parse().context(ParsePortNumberSnafu)?;
-        Ok(Self::DomainName(host, port))
+        let port = port.parse().context(ParsePortNumberSnafu)?;
+
+        let host = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).unwrap_or(host);
+        if let Ok(ip) = host.parse::<IpAddr>() {
+            return Ok(Self::Socket(SocketAddr::new(ip, port)));
+        }
+
+        Ok(Self::DomainName { host: host.to_owned(), port })
     }
 }
 
@@ -127,19 +137,16 @@ impl fmt::Display for HostAddress {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Socket(ip) => ip.fmt(f),
-            Self::DomainName(host, port) => write!(f, "{host}:{port}"),
+            Self::DomainName { host, port } => write!(f, "{host}:{port}"),
         }
     }
 }
 
 #[derive(Debug, Snafu)]
 pub enum HostAddressError {
-    #[snafu(display("Could not parse IP address: {}", addr))]
-    ParseIpAddress { addr: String },
-
-    #[snafu(display("Could not parse port number, error {}", source))]
+    #[snafu(display("Could not parse port number, error: {source}"))]
     ParsePortNumber { source: std::num::ParseIntError },
 
-    #[snafu(display("Invalid host address format: {}", addr))]
+    #[snafu(display("Invalid host address format: {addr}"))]
     InvalidFormat { addr: String },
 }
