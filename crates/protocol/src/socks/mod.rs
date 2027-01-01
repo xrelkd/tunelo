@@ -159,7 +159,7 @@ impl Address {
         match address_type {
             AddressType::Ipv4 => {
                 let mut buf = [0u8; 4];
-                let _unused = rdr.read(&mut buf).context(error::ReadStreamSnafu)?;
+                rdr.read_exact(&mut buf).context(error::ReadStreamSnafu)?;
 
                 let port = rdr.read_u16::<BigEndian>().context(error::ReadStreamSnafu)?;
                 let pos = usize::try_from(rdr.position()).expect("cursor position fits in usize");

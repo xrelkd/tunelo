@@ -266,7 +266,7 @@ impl UserPasswordHandshakeRequest {
     #[inline]
     #[must_use]
     pub const fn serialized_len(&self) -> usize {
-        SocksVersion::serialized_len() + self.user_name.len() + self.password.len()
+        UserPasswordVersion::serialized_len() + 1 + self.user_name.len() + 1 + self.password.len()
     }
 
     #[inline]
@@ -274,7 +274,19 @@ impl UserPasswordHandshakeRequest {
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut buf = Vec::with_capacity(self.serialized_len());
         buf.push(self.version.into());
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "SOCKS5 username/password protocol limits each field to 255 bytes"
+        )]
+        let user_name_len = self.user_name.len() as u8;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "SOCKS5 username/password protocol limits each field to 255 bytes"
+        )]
+        let password_len = self.password.len() as u8;
+        buf.push(user_name_len);
         buf.extend(&self.user_name);
+        buf.push(password_len);
         buf.extend(&self.password);
         buf
     }
@@ -346,7 +358,7 @@ impl UserPasswordHandshakeReply {
         R: AsyncRead + Unpin,
     {
         let mut buf = [0u8; 2];
-        let _unused = reader.read(&mut buf).await.context(error::ReadStreamSnafu)?;
+        let _unused = reader.read_exact(&mut buf).await.context(error::ReadStreamSnafu)?;
         let version = UserPasswordVersion::try_from(buf[0])?;
         let status = UserPasswordStatus::from(buf[1]);
         Ok(Self { version, status })
@@ -365,7 +377,7 @@ impl UserPasswordHandshakeReply {
     #[inline]
     #[must_use]
     pub const fn serialized_len() -> usize {
-        SocksVersion::serialized_len() + UserPasswordStatus::serialized_len()
+        UserPasswordVersion::serialized_len() + UserPasswordStatus::serialized_len()
     }
 
     #[inline]
@@ -675,4 +687,51 @@ impl UserPasswordStatus {
 }
 
 #[cfg(test)]
-mod tests {}
+mod tests {
+    use super::*;
+
+    #[test]
+    fn user_password_handshake_request_to_bytes_includes_lengths() {
+        let request = UserPasswordHandshakeRequest {
+            version: UserPasswordVersion::V1,
+            user_name: b"alice".to_vec(),
+            password: b"secret".to_vec(),
+        };
+
+        assert_eq!(
+            request.to_bytes(),
+            vec![
+                0x01, // version
+                0x05, // username length
+                b'a', b'l', b'i', b'c', b'e', // username
+                0x06, // password length
+                b's', b'e', b'c', b'r', b'e', b't', // password
+            ]
+        );
+        assert_eq!(request.serialized_len(), request.to_bytes().len());
+    }
+
+    #[test]
+    fn user_password_handshake_reply_round_trip_bytes() {
+        let reply = UserPasswordHandshakeReply::success();
+        assert_eq!(reply.to_bytes(), vec![0x01, 0x00]);
+        assert_eq!(UserPasswordHandshakeReply::serialized_len(), 2);
+
+        let failure = UserPasswordHandshakeReply::failure();
+        assert_eq!(failure.to_bytes(), vec![0x01, 0x01]);
+    }
+
+    #[tokio::test]
+    async fn user_password_handshake_request_round_trip() {
+        let request = UserPasswordHandshakeRequest {
+            version: UserPasswordVersion::V1,
+            user_name: b"alice".to_vec(),
+            password: b"secret".to_vec(),
+        };
+
+        let mut cursor = std::io::Cursor::new(request.to_bytes());
+        let parsed = UserPasswordHandshakeRequest::from_reader(&mut cursor).await.unwrap();
+
+        assert_eq!(parsed, request);
+    }
+}

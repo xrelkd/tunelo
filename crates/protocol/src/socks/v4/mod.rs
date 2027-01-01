@@ -76,6 +76,24 @@ pub struct Request {
     pub id: Vec<u8>,
 }
 
+async fn read_cstring<R>(rdr: &mut R) -> Result<Vec<u8>, Error>
+where
+    R: AsyncRead + Unpin,
+{
+    let mut out = Vec::new();
+    loop {
+        let b = rdr.read_u8().await.context(error::ReadStreamSnafu)?;
+        if b == 0x00 {
+            break;
+        }
+        out.push(b);
+        if out.len() > 1024 {
+            return Err(Error::BadRequest);
+        }
+    }
+    Ok(out)
+}
+
 impl Request {
     /// Parses a SOCKS4 request from the reader.
     ///
@@ -91,28 +109,16 @@ impl Request {
         let command = Command::try_from(rdr.read_u8().await.context(error::ReadStreamSnafu)?)?;
         let port = rdr.read_u16().await.context(error::ReadStreamSnafu)?;
         let mut ip_buf = [0u8; 4];
-        let _ = rdr.read(&mut ip_buf).await.context(error::ReadStreamSnafu)?;
+        let _unused = rdr.read_exact(&mut ip_buf).await.context(error::ReadStreamSnafu)?;
 
-        let (id, host) = {
-            let mut buf = [0u8; 128];
-            let _ = rdr.read(&mut buf).await.context(error::ReadStreamSnafu)?;
-
-            let parts: Vec<_> = buf.split(|ch| *ch == 0x00).collect();
-
-            match parts.len() {
-                0 => (Vec::new(), Vec::new()),
-                1 => (parts[0].to_vec(), Vec::new()),
-                _ => (parts[0].to_vec(), parts[1].to_vec()),
-            }
-        };
-
+        let id = read_cstring(rdr).await?;
         let has_domain_name =
             ip_buf[0] == 0x00 && ip_buf[1] == 0x00 && ip_buf[2] == 0x00 && ip_buf[3] != 0x00;
         let destination_socket = if has_domain_name {
+            let host = read_cstring(rdr).await?;
             Address::new_domain(&host, port)
         } else {
-            let host = Ipv4Addr::from(ip_buf);
-            Address::from(SocketAddrV4::new(host, port))
+            Address::from(SocketAddrV4::new(Ipv4Addr::from(ip_buf), port))
         };
 
         Ok(Self { command, destination_socket, id })
@@ -203,7 +209,7 @@ impl Reply {
         let destination_socket = {
             let port = rdr.read_u16().await.context(error::ReadStreamSnafu)?;
             let mut ip = [0u8; 4];
-            let _unused = rdr.read(&mut ip).await.context(error::ReadStreamSnafu)?;
+            let _unused = rdr.read_exact(&mut ip).await.context(error::ReadStreamSnafu)?;
             SocketAddrV4::new(Ipv4Addr::from(ip), port)
         };
 
@@ -261,4 +267,45 @@ impl Reply {
 }
 
 #[cfg(test)]
-mod tests {}
+mod tests {
+    use std::net::{Ipv4Addr, SocketAddrV4};
+
+    use super::*;
+
+    #[tokio::test]
+    async fn request_round_trip_ipv4() {
+        let request = Request {
+            command: Command::TcpConnect,
+            destination_socket: Address::from(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 8080)),
+            id: b"user".to_vec(),
+        };
+
+        // `to_bytes()` includes the SOCKS version byte, while `from_reader()` expects
+        // the version to have been consumed by the dispatcher.
+        let bytes = request.clone().into_bytes();
+        let mut cursor = std::io::Cursor::new(&bytes[1..]);
+        let parsed = Request::from_reader(&mut cursor).await.unwrap();
+
+        assert_eq!(parsed.command, Command::TcpConnect);
+        assert_eq!(parsed.destination_socket.port(), 8080);
+        assert_eq!(parsed.id, b"user");
+        assert_eq!(parsed.destination_socket.as_ref(), request.destination_socket.as_ref());
+    }
+
+    #[tokio::test]
+    async fn request_round_trip_domain_socks4a() {
+        let request = Request {
+            command: Command::TcpConnect,
+            destination_socket: Address::new_domain(b"example.com", 443),
+            id: b"".to_vec(),
+        };
+
+        let bytes = request.to_bytes();
+        let mut cursor = std::io::Cursor::new(&bytes[1..]);
+        let parsed = Request::from_reader(&mut cursor).await.unwrap();
+
+        assert_eq!(parsed.command, Command::TcpConnect);
+        assert_eq!(parsed.destination_socket.port(), 443);
+        assert_eq!(parsed.destination_socket.as_ref().to_string(), "example.com:443");
+    }
+}

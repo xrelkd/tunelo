@@ -70,9 +70,9 @@ impl Datagram {
                 }
             };
 
-        let mut data = BytesMut::new();
-        let _unused = input.read(&mut data[..]).context(error::ReadStreamSnafu)?;
-        Ok(Self { frag, destination_socket, data })
+        let mut remaining = Vec::new();
+        let _unused = input.read_to_end(&mut remaining).context(error::ReadStreamSnafu)?;
+        Ok(Self { frag, destination_socket, data: BytesMut::from(remaining.as_slice()) })
     }
 
     #[inline]
@@ -150,5 +150,43 @@ impl Datagram {
     ) -> Result<usize, std::io::Error> {
         let n = Self::serialize_header(wrt, frag, destination_socket)?;
         Ok(n + wrt.write(data)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+
+    use bytes::BytesMut;
+
+    use super::*;
+
+    #[test]
+    fn datagram_from_bytes_reads_payload() {
+        // RSV(2)=0, FRAG=0, ATYP=IPv4, DST.ADDR=127.0.0.1, DST.PORT=8080, DATA=hello
+        let mut bytes = vec![0x00, 0x00, 0x00, 0x01, 127, 0, 0, 1, 0x1F, 0x90];
+        bytes.extend_from_slice(b"hello");
+
+        let datagram = Datagram::from_bytes(&bytes).unwrap();
+
+        assert_eq!(datagram.frag(), 0);
+        assert_eq!(datagram.destination_address().port(), 8080);
+        assert_eq!(datagram.data(), b"hello");
+    }
+
+    #[test]
+    fn datagram_into_bytes_round_trip_header_and_payload() {
+        let destination = Address::from(SocketAddr::V4(SocketAddrV4::new(
+            Ipv4Addr::LOCALHOST,
+            8080,
+        )));
+        let datagram = Datagram::new(7, destination, BytesMut::from("payload"));
+
+        let bytes = datagram.into_bytes();
+        let parsed = Datagram::from_bytes(&bytes).unwrap();
+
+        assert_eq!(parsed.frag(), 7);
+        assert_eq!(parsed.destination_address().port(), 8080);
+        assert_eq!(parsed.data(), b"payload");
     }
 }
