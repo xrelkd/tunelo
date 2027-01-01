@@ -20,7 +20,7 @@ fn default_to_domain_works() {
 }
 
 #[test]
-fn rejects_empty_chain() {
+fn empty_chain_means_direct() {
     let yaml = r#"
 server:
   listeners:
@@ -28,12 +28,28 @@ server:
       kind: socks
       listen: "127.0.0.1:1080"
 upstream:
-  mode: chain
   chain: []
 "#;
     let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let domain = cfg.try_into_domain().unwrap();
+    assert!(domain.upstream.is_direct());
+}
+
+#[test]
+fn rejects_invalid_upstream_proxy_uri() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+upstream:
+  chain:
+    - "not-a-proxy-uri"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
     let err = cfg.try_into_domain().unwrap_err();
-    assert!(err.contains("chain is empty"));
+    assert!(err.contains("invalid upstream proxy URI"));
 }
 
 #[test]

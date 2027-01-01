@@ -2,43 +2,32 @@ use serde::{Deserialize, Serialize};
 use tunelo_base::ProxyEndpoint;
 use tunelo_server::config as domain;
 
+/// Upstream proxy configuration.
+///
+/// An empty `chain` means direct connection (no upstream proxy).
+/// A non-empty `chain` means connect through the given proxies in order.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpstreamConfig {
-    #[serde(default)]
-    pub mode: UpstreamMode,
+    /// Ordered upstream proxy URIs, e.g. `"socks5://127.0.0.1:9001"`.
+    /// Leave empty for direct connections.
     #[serde(default)]
     pub chain: Vec<String>,
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, Eq, PartialEq)]
-#[serde(rename_all = "lowercase")]
-pub enum UpstreamMode {
-    #[default]
-    Direct,
-    Chain,
-}
-
 impl UpstreamConfig {
     /// Validates and converts to domain config.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when any proxy URI is invalid.
     pub fn try_into_domain(self) -> Result<domain::UpstreamConfig, String> {
-        match self.mode {
-            UpstreamMode::Direct => {
-                Ok(domain::UpstreamConfig { mode: domain::UpstreamMode::Direct, chain: Vec::new() })
-            }
-            UpstreamMode::Chain => {
-                if self.chain.is_empty() {
-                    return Err("upstream.mode=chain but chain is empty".to_owned());
-                }
-                let mut hosts = Vec::with_capacity(self.chain.len());
-                for uri in &self.chain {
-                    let host: ProxyEndpoint = uri
-                        .parse()
-                        .map_err(|e| format!("invalid upstream proxy URI `{uri}`: {e}"))?;
-                    hosts.push(host);
-                }
-                Ok(domain::UpstreamConfig { mode: domain::UpstreamMode::Chain, chain: hosts })
-            }
+        let mut proxies = Vec::with_capacity(self.chain.len());
+        for uri in &self.chain {
+            let endpoint: ProxyEndpoint =
+                uri.parse().map_err(|e| format!("invalid upstream proxy URI `{uri}`: {e}"))?;
+            proxies.push(endpoint);
         }
+        Ok(domain::UpstreamConfig { proxies })
     }
 }

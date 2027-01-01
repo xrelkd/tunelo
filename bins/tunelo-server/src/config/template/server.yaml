@@ -32,14 +32,13 @@ server:
 
     - name: http-main
       kind: http
-      listen: "127.0.0.1:8080"
+      listen: "127.0.0.1:3128"
 
 upstream:
-  # direct | chain
-  mode: direct
+  # Ordered outbound proxy chain. Leave empty (or omit) for direct connections.
+  # When non-empty, connections go through these proxies in order.
   chain: []
-  # chain example (outbound proxy chain, in order):
-  # mode: chain
+  # Example:
   # chain:
   #   - "socks5://127.0.0.1:9001"
   #   - "http://127.0.0.1:9002"

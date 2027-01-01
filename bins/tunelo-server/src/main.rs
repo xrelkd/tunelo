@@ -84,8 +84,9 @@ fn run() -> Result<(), Error> {
         }
         Commands::Config { command } => handle_config(command, cli.config.as_deref()),
         Commands::Serve { config } => {
-            let path = config::resolve_config_path(config.as_deref().or(cli.config.as_deref()));
-            let cfg = load_config(&path)?;
+            let explicit = config.as_deref().or(cli.config.as_deref());
+            let path = config::resolve_config_path(explicit);
+            let cfg = load_config_or_default(&path, explicit.is_some())?;
             cfg.log.init();
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .thread_name("tunelo-server")
@@ -119,7 +120,7 @@ fn handle_config(command: ConfigCommand, explicit: Option<&Path>) -> Result<(), 
             }
         }
         ConfigCommand::Show => {
-            let cfg = load_config(&path)?;
+            let cfg = load_config_or_default(&path, explicit.is_some())?;
             let y = common_config::to_yaml(&cfg).map_err(|source| Error::Config { source })?;
             print!("{y}");
         }
@@ -139,6 +140,21 @@ fn handle_config(command: ConfigCommand, explicit: Option<&Path>) -> Result<(), 
 
 fn load_config(path: &Path) -> Result<Config, Error> {
     Config::load(path).map_err(|source| Error::Config { source })
+}
+
+fn load_config_or_default(path: &Path, explicit: bool) -> Result<Config, Error> {
+    match Config::load(path) {
+        Ok(cfg) => Ok(cfg),
+        Err(source) if !explicit && source.is_not_found() => {
+            eprintln!(
+                "Warning: config file {} not found, using built-in defaults. Run `tunelo-server \
+                 config init` to create one.",
+                path.display()
+            );
+            Ok(Config::default())
+        }
+        Err(source) => Err(Error::Config { source }),
+    }
 }
 
 async fn run_server(cfg: domain::ServerConfig) -> Result<(), Error> {

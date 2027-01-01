@@ -55,7 +55,7 @@ pub struct HttpListenerConfig {
 }
 
 fn default_http_name() -> String { "http-main".to_owned() }
-fn default_http_listen() -> SocketAddr { "127.0.0.1:8080".parse().expect("valid socket") }
+fn default_http_listen() -> SocketAddr { "127.0.0.1:3128".parse().expect("valid socket") }
 
 impl Default for HttpListenerConfig {
     fn default() -> Self { Self { name: default_http_name(), listen: default_http_listen() } }
