@@ -1,7 +1,7 @@
 use std::{collections::HashSet, net::SocketAddr, sync::Arc};
 
 use tokio::{
-    io::{AsyncRead, AsyncWrite},
+    io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _},
     sync::Mutex,
 };
 use tunelo_protocol::socks::SocksVersion;
@@ -60,7 +60,6 @@ where
         mut stream: ClientStream,
         peer_addr: SocketAddr,
     ) -> Result<(), Error> {
-        use tokio::io::AsyncReadExt;
         match stream.read_u8().await {
             Ok(0x04) => match self.service_v4 {
                 Some(ref service) => service.handle(stream, peer_addr).await,
@@ -71,7 +70,6 @@ where
                 None => Err(Error::UnsupportedSocksVersion { version: SocksVersion::V5 }),
             },
             Ok(version) => {
-                use tokio::io::AsyncWriteExt;
                 let _unused = stream.shutdown().await;
                 Err(Error::InvalidSocksVersion { version })
             }
