@@ -1,4 +1,4 @@
-use super::target::TargetReport;
+use crate::report::target::TargetReport;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CheckSummary {

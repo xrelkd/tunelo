@@ -31,9 +31,11 @@ impl Resolver for DummyResolver {
 
 #[cfg(test)]
 mod tests {
+    use std::net::IpAddr;
+
     use tokio::runtime::Runtime;
 
-    use super::*;
+    use super::{DummyResolver, Resolver};
 
     #[test]
     fn dummy_resolver_returns_unspecified_address() -> Result<(), Box<dyn std::error::Error>> {

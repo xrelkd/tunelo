@@ -17,7 +17,7 @@ pub fn status_line(status: StatusCode) -> String {
 mod tests {
     use http::StatusCode;
 
-    use super::*;
+    use super::{CONNECT_ESTABLISHED, status_line};
 
     #[test]
     fn status_line_uses_canonical_reason() {

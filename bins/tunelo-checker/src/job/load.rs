@@ -3,8 +3,10 @@ use std::path::Path;
 use tunelo_base::ProxyEndpoint;
 use tunelo_checker::ProbeSpec;
 
-use super::model::{JobFile, ProbeEntry, TargetEntry};
-use crate::error::Error;
+use crate::{
+    error::Error,
+    job::model::{JobFile, ProbeEntry, TargetEntry},
+};
 
 impl JobFile {
     /// Loads and parses proxy targets declared in this job.

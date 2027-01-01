@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use tunelo_base::ProxyEndpoint;
 
-use super::probe::ProbeReport;
+use crate::report::probe::ProbeReport;
 
 #[derive(Debug)]
 pub struct TargetReport {

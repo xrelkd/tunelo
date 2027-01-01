@@ -60,10 +60,13 @@ impl HostFilter for ComposerFilter {
 
 #[cfg(test)]
 mod tests {
-    use std::net::{IpAddr, SocketAddr};
+    use std::{
+        net::{IpAddr, SocketAddr},
+        sync::Arc,
+    };
 
-    use super::*;
-    use crate::{FilterMode, SimpleFilter};
+    use super::ComposerFilter;
+    use crate::{FilterAction, FilterMode, HostFilter, SimpleFilter};
 
     #[test]
     fn construct() {

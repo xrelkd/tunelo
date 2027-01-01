@@ -92,7 +92,7 @@ pub fn parse_request(buf: &mut BytesMut) -> Result<Option<ParsedRequest>> {
 mod tests {
     use bytes::BytesMut;
 
-    use super::*;
+    use super::{Method, parse_request};
 
     #[test]
     fn parses_connect_request_target() {

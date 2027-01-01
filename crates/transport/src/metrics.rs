@@ -133,7 +133,7 @@ impl fmt::Display for TransportMetrics {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Counter, CounterHelper, TransportMetrics};
 
     #[test]
     fn counter_tracks_current_and_accumulated() {

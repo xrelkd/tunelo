@@ -294,7 +294,7 @@ impl Reply {
 mod tests {
     use std::net::{Ipv4Addr, SocketAddrV4};
 
-    use super::*;
+    use super::{Address, Command, Request};
 
     #[tokio::test]
     async fn request_round_trip_ipv4() {

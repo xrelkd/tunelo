@@ -2,12 +2,16 @@ use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 use tunelo_base::ProxyEndpoint;
 
-use super::{
-    events::{CheckControl, CheckEvent, CheckEvents, CheckRun},
-    options::CheckOptions,
-    worker::run_targets,
+use crate::{
+    error::CheckError,
+    execution::{
+        events::{CheckControl, CheckEvent, CheckEvents, CheckRun},
+        options::CheckOptions,
+        worker::run_targets,
+    },
+    probe::ProbeSpec,
+    report::TargetReport,
 };
-use crate::{error::CheckError, probe::ProbeSpec, report::TargetReport};
 
 #[derive(Clone, Debug)]
 pub struct Checker {

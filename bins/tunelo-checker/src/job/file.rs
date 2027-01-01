@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use super::model::{DEFAULT_JOB_YAML, JobFile};
-use crate::error::Error;
+use crate::{
+    error::Error,
+    job::model::{DEFAULT_JOB_YAML, JobFile},
+};
 
 pub fn load_job_file(path: &Path) -> Result<JobFile, Error> {
     let content = std::fs::read_to_string(path)

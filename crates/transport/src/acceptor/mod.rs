@@ -99,7 +99,7 @@ where
 mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
 
-    use super::*;
+    use super::{Acceptor, ChannelAcceptor};
 
     #[tokio::test]
     async fn channel_acceptor_yields_streams() {

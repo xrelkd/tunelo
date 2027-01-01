@@ -5,9 +5,9 @@ use tokio::sync::{Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
 use tunelo_base::ProxyEndpoint;
 
-use super::{events::CheckEvent, options::CheckOptions};
 use crate::{
     error::CheckError,
+    execution::{events::CheckEvent, options::CheckOptions},
     probe::ProbeSpec,
     report::{CheckSummary, TargetReport},
 };

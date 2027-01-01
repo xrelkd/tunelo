@@ -1,8 +1,11 @@
-use super::{
-    file::{default_job_path, load_job_file, to_yaml, write_template},
-    model::DEFAULT_JOB_YAML,
+use crate::{
+    cli::JobCommand,
+    error::Error,
+    job::{
+        file::{default_job_path, load_job_file, to_yaml, write_template},
+        model::DEFAULT_JOB_YAML,
+    },
 };
-use crate::{cli::JobCommand, error::Error};
 
 /// Handles `tunelo-checker job ...` subcommands.
 ///

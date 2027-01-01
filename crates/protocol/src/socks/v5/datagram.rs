@@ -159,7 +159,7 @@ mod tests {
 
     use bytes::BytesMut;
 
-    use super::*;
+    use super::{Address, Datagram};
 
     #[test]
     fn datagram_from_bytes_reads_payload() {

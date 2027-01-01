@@ -734,7 +734,7 @@ impl UserPasswordStatus {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{UserPasswordHandshakeReply, UserPasswordHandshakeRequest, UserPasswordVersion};
 
     #[test]
     fn user_password_handshake_request_to_bytes_includes_lengths() {

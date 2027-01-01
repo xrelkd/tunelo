@@ -114,7 +114,10 @@ impl HostFilter for SimpleFilter {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::net::{IpAddr, SocketAddr};
+
+    use super::SimpleFilter;
+    use crate::{FilterAction, FilterMode, HostFilter};
 
     #[test]
     fn constructors() {

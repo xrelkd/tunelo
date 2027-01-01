@@ -310,8 +310,8 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
     use tunelo_filter::HostFilter;
 
-    use super::*;
-    use crate::connector::Connector;
+    use super::{Error, FilterAction, HostAddress, Resolver, TokioResolver, Transport, resolver};
+    use crate::connector::{self, Connector};
 
     #[derive(Clone)]
     struct FixedResolver {
