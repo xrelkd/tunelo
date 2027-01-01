@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use tunelo_base::common::HostAddress;
+use tunelo_base::HostAddress;
 use tunelo_checker::config as domain;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

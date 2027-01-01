@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
-use tunelo_base::common::ProxyHost;
+use tunelo_base::ProxyEndpoint;
 use tunelo_checker::config as domain;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -9,14 +9,14 @@ use tunelo_checker::config as domain;
 pub enum TargetConfig {
     Uri {
         #[serde(deserialize_with = "de_proxy_host", serialize_with = "ser_proxy_host")]
-        uri: ProxyHost,
+        uri: ProxyEndpoint,
     },
     File {
         file: PathBuf,
     },
 }
 
-fn de_proxy_host<'de, D>(deserializer: D) -> Result<ProxyHost, D::Error>
+fn de_proxy_host<'de, D>(deserializer: D) -> Result<ProxyEndpoint, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
@@ -24,7 +24,7 @@ where
     s.parse().map_err(serde::de::Error::custom)
 }
 
-fn ser_proxy_host<S>(value: &ProxyHost, serializer: S) -> Result<S::Ok, S::Error>
+fn ser_proxy_host<S>(value: &ProxyEndpoint, serializer: S) -> Result<S::Ok, S::Error>
 where
     S: serde::Serializer,
 {
