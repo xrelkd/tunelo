@@ -42,6 +42,9 @@ pub enum Error {
     #[snafu(display("Unsupported method: {}", method))]
     UnsupportedMethod { method: Method },
 
+    #[snafu(display("Authentication failed"))]
+    AuthenticationFailed,
+
     #[snafu(display(
         "Access denied user name: {}, password: {}",
         String::from_utf8_lossy(user_name),

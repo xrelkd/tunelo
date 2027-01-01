@@ -26,8 +26,8 @@ pub enum Error {
     #[snafu(display("Unsupported method: {}", method))]
     UnsupportedMethod { method: String },
 
-    #[snafu(display("Could not parse HTTP request, error: {}", source))]
-    ParseRequest { source: httparse::Error },
+    #[snafu(display("Could not parse HTTP request: {source}"))]
+    ParseRequest { source: tunelo_protocol::http::Error },
 
     #[snafu(display("Could not parse HTTP response, error: {}", source))]
     ParseResponse { source: httparse::Error },
