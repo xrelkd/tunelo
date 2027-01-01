@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use tunelo_base::common::ProxyHost;
+use tunelo_base::ProxyEndpoint;
 use tunelo_server::config as domain;
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -32,7 +32,7 @@ impl UpstreamConfig {
                 }
                 let mut hosts = Vec::with_capacity(self.chain.len());
                 for uri in &self.chain {
-                    let host: ProxyHost = uri
+                    let host: ProxyEndpoint = uri
                         .parse()
                         .map_err(|e| format!("invalid upstream proxy URI `{uri}`: {e}"))?;
                     hosts.push(host);
