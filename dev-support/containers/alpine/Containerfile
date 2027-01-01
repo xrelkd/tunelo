@@ -15,12 +15,21 @@ EOF
 WORKDIR /build
 COPY . /build
 
-RUN cargo build --locked --release --package tunelo
+RUN <<EOF
+#!/usr/bin/env ash
+
+set -eu
+
+# check if executable works in this container
+cargo build --locked --release --package tunelo-server
+cargo build --locked --release --package tunelo-checker
+EOF
 
 # This is the 2nd stage: a very small image where we copy the binaries.
 FROM alpine AS tunelo
 
-COPY --from=builder /build/target/release/tunelo /usr/bin
+COPY --from=builder /build/target/release/tunelo-server /usr/bin
+COPY --from=builder /build/target/release/tunelo-checker /usr/bin
 
 RUN <<EOF
 #!/usr/bin/env ash
@@ -28,9 +37,10 @@ RUN <<EOF
 set -eu
 
 # check if executable works in this container
-/usr/bin/tunelo version
+/usr/bin/tunelo-server version
+/usr/bin/tunelo-checker version
 EOF
 
 EXPOSE 3128 8080
 
-ENTRYPOINT ["/usr/bin/tunelo", "serve"]
+ENTRYPOINT ["/usr/bin/tunelo-server", "serve"]
