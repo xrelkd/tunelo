@@ -39,4 +39,6 @@ jobs:
         run: nix build
 
       - name: Test Tunelo binary
-        run: ./result/bin/tunelo version
+        run: |
+          ./result/bin/tunelo-server version
+          ./result/bin/tunelo-checker version
