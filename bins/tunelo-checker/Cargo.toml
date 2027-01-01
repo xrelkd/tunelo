@@ -34,9 +34,8 @@ serde_yaml    = { workspace = true }
 snafu         = { workspace = true }
 url           = { workspace = true }
 
-tunelo-base       = { workspace = true }
-tunelo-checker    = { workspace = true }
-tunelo-cli-common = { workspace = true }
+tunelo-base    = { workspace = true }
+tunelo-checker = { workspace = true }
 
 [lints]
 workspace = true

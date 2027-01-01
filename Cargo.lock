@@ -1240,7 +1240,6 @@ dependencies = [
  "tracing",
  "tunelo-base",
  "tunelo-checker",
- "tunelo-cli-common",
  "url",
 ]
 
