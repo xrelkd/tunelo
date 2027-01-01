@@ -1,10 +1,10 @@
-use std::{net::SocketAddr, sync::Arc};
+use std::net::SocketAddr;
 
 use futures::FutureExt;
 use snafu::ResultExt;
 use tokio::net::TcpStream;
-use tunelo_base::common::{HostAddress, ProxyStrategy};
-use tunelo_client as client;
+use tunelo_base::{HostAddress, Route};
+use tunelo_client::ProxyClient;
 
 use crate::{
     Error,
@@ -14,16 +14,13 @@ use crate::{
 
 #[derive(Clone)]
 pub struct ProxyConnector {
-    connector: client::ProxyConnector,
+    client: ProxyClient,
 }
 
 impl ProxyConnector {
     #[inline]
-    pub fn new(proxy_strategy: Arc<ProxyStrategy>) -> Result<Self, Error> {
-        let connector = client::ProxyConnector::new(proxy_strategy)
-            .context(error::CreateProxyConnectorSnafu)?;
-        Ok(Self { connector })
-    }
+    #[must_use]
+    pub fn new(route: &Route) -> Self { Self { client: ProxyClient::new(route.clone()) } }
 }
 
 impl Connector for ProxyConnector {
@@ -32,10 +29,10 @@ impl Connector for ProxyConnector {
 
     fn connect(&self, host: &HostAddress) -> Connect<Self::Stream, Self::Error> {
         let host = host.clone();
-        let connector = self.connector.clone();
+        let client = self.client.clone();
 
         async move {
-            let stream = connector.connect(&host).await.context(error::ConnectProxyServerSnafu)?;
+            let stream = client.connect(&host).await.context(error::ConnectProxyServerSnafu)?;
             Ok(stream.into_inner())
         }
         .boxed()

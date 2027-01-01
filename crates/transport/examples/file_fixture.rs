@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use tokio::io::AsyncReadExt;
-use tunelo_base::common::HostAddress;
+use tunelo_base::HostAddress;
 use tunelo_filter::SimpleFilter;
 use tunelo_transport::Transport;
 

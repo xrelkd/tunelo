@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use snafu::Snafu;
-use tunelo_base::common::HostAddress;
+use tunelo_base::HostAddress;
 use tunelo_client as client;
 
 #[derive(Debug, Snafu)]
@@ -12,9 +12,6 @@ pub enum Error {
 
     #[snafu(display("Could not connect remote server {}, error: {}", host, source))]
     ConnectRemoteServer { host: HostAddress, source: std::io::Error },
-
-    #[snafu(display("Could not create proxy connector, error: {}", source))]
-    CreateProxyConnector { source: client::Error },
 
     #[snafu(display("Could not connect proxy server, error: {}", source))]
     ConnectProxyServer { source: client::Error },

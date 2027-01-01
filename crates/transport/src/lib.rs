@@ -18,7 +18,7 @@ use tokio::{
     io::{AsyncRead, AsyncWrite, AsyncWriteExt},
     net::TcpStream,
 };
-use tunelo_base::common::{HostAddress, ProxyStrategy};
+use tunelo_base::{HostAddress, Route};
 use tunelo_filter::{FilterAction, HostFilter};
 
 use self::{
@@ -143,22 +143,21 @@ impl Transport<TcpStream> {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ConnectForbiddenHosts`] if the proxy strategy contains
-    /// forbidden hosts. Returns [`Error::CreateProxyConnector`] if the
-    /// proxy connector cannot be created.
+    /// Returns [`Error::ConnectForbiddenHosts`] if the proxy route contains
+    /// forbidden hosts.
     pub fn proxy(
         resolver: Arc<dyn Resolver>,
         filter: Arc<dyn HostFilter>,
-        strategy: Arc<ProxyStrategy>,
+        route: &Route,
     ) -> Result<Self, Error> {
         let metrics = TransportMetrics::new();
 
-        let (pass, denied_hosts) = filter.check_proxy_strategy(strategy.as_ref());
+        let (pass, denied_hosts) = filter.check_route(route);
         if !pass {
             return Err(Error::ConnectForbiddenHosts { hosts: denied_hosts });
         }
 
-        let connector = Arc::new(ProxyConnector::new(strategy)?);
+        let connector = Arc::new(ProxyConnector::new(route));
         Ok(Self { metrics, resolver, connector, filter })
     }
 }
@@ -207,7 +206,7 @@ where
     pub async fn resolve(&self, host: &HostAddress) -> Result<SocketAddr, Error> {
         match host {
             HostAddress::Socket(addr) => Ok(*addr),
-            HostAddress::DomainName(host, port) => {
+            HostAddress::DomainName { host, port } => {
                 let addr = self.resolve_host(host).await?;
                 Ok(SocketAddr::new(addr, *port))
             }

@@ -2,7 +2,7 @@ use std::{net::SocketAddr, pin::Pin, sync::Arc};
 
 use futures::Future;
 use tokio::io::{AsyncRead, AsyncWrite};
-use tunelo_base::common::HostAddress;
+use tunelo_base::HostAddress;
 
 mod proxy;
 
