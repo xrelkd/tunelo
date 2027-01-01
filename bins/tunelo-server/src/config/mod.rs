@@ -20,8 +20,9 @@ pub struct Config {
     pub log: LogConfig,
     #[serde(default)]
     pub server: ServerSection,
+    /// Optional upstream proxy chain. Omit for direct connections.
     #[serde(default)]
-    pub upstream: UpstreamConfig,
+    pub upstream: Option<UpstreamConfig>,
 }
 
 impl Default for Config {
@@ -51,8 +52,11 @@ impl Config {
                 return Err(format!("duplicate listen address: {addr}"));
             }
         }
-        // upstream validation
-        drop(self.upstream.clone().try_into_domain()?);
+        // upstream validation (when configured, must contain at least one proxy
+        // endpoint)
+        if let Some(upstream) = &self.upstream {
+            drop(upstream.clone().try_into_domain()?);
+        }
         // basic timeout/limit sanity
         if self.server.shutdown.drain_timeout_ms == 0 {
             return Err("server.shutdown.drain_timeout_ms must be > 0".to_owned());
@@ -62,10 +66,11 @@ impl Config {
 
     pub fn try_into_domain(self) -> Result<domain::ServerConfig, String> {
         self.validate()?;
+        let upstream = self.upstream.map(UpstreamConfig::try_into_domain).transpose()?;
         Ok(domain::ServerConfig {
             shutdown: self.server.shutdown.into(),
             listeners: self.server.listeners.into_iter().map(Into::into).collect(),
-            upstream: self.upstream.try_into_domain()?,
+            upstream,
         })
     }
 }

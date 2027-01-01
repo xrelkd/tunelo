@@ -34,11 +34,25 @@ server:
       kind: http
       listen: "127.0.0.1:3128"
 
-upstream:
-  # Ordered outbound proxy chain. Leave empty (or omit) for direct connections.
-  # When non-empty, connections go through these proxies in order.
-  chain: []
-  # Example:
-  # chain:
-  #   - "socks5://127.0.0.1:9001"
-  #   - "http://127.0.0.1:9002"
+# upstream (optional, upstream proxy chain)
+#
+# Default (when upstream is not set):
+#   - tunelo-server connects directly to the target requested by the inbound client (direct).
+#
+# Behavior when upstream is configured:
+#   - tunelo-server no longer connects directly to the target; instead, traffic is forwarded sequentially through the proxies specified in upstream.chain.
+#   - Connection flow: tunelo-server -> chain[0] -> chain[1] -> ... -> chain[n-1] -> target.
+#   - The inbound client still connects only to tunelo-server; the source address seen by the target will be the last upstream proxy.
+#   - This can be used to route local SOCKS/HTTP entry points into existing proxies (such as a SOCKS5/HTTP tunnel) or multi-hop proxy chains.
+#
+# Configuration rules:
+#   - Omitting / not setting upstream = direct.
+#   - When upstream is set, chain must contain at least 1 proxy endpoint (otherwise config validation fails).
+#   - chain lists proxy hops in order and supports ProxyEndpoint URIs (e.g., socks5://host:port, http://host:port).
+#
+# Example (enabling the upstream proxy chain):
+# upstream:
+#   chain:
+#     - "socks5://127.0.0.1:9001"
+#     - "http://127.0.0.1:9002"
+

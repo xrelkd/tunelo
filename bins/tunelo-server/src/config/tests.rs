@@ -20,7 +20,21 @@ fn default_to_domain_works() {
 }
 
 #[test]
-fn empty_chain_means_direct() {
+fn omitted_upstream_means_direct() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let domain = cfg.try_into_domain().unwrap();
+    assert!(domain.upstream.is_none());
+}
+
+#[test]
+fn rejects_empty_upstream_chain_when_configured() {
     let yaml = r#"
 server:
   listeners:
@@ -31,8 +45,8 @@ upstream:
   chain: []
 "#;
     let cfg: Config = serde_yaml::from_str(yaml).unwrap();
-    let domain = cfg.try_into_domain().unwrap();
-    assert!(domain.upstream.is_direct());
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("upstream.chain is empty"));
 }
 
 #[test]
