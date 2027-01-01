@@ -11,7 +11,7 @@ use std::{
 
 use snafu::ResultExt;
 use tokio::io::AsyncRead;
-use tunelo_base::common::HostAddress;
+use tunelo_base::HostAddress;
 
 pub use self::error::Error;
 
@@ -249,7 +249,7 @@ impl Address {
 
     #[must_use]
     pub fn new_domain(host: &[u8], port: u16) -> Self {
-        Self(HostAddress::DomainName(String::from_utf8_lossy(host).into_owned(), port))
+        Self(HostAddress::DomainName { host: String::from_utf8_lossy(host).into_owned(), port })
     }
 
     #[inline]
@@ -297,7 +297,7 @@ impl AddressRef<'_> {
         match &self.0 {
             HostAddress::Socket(SocketAddr::V4(_)) => AddressType::Ipv4,
             HostAddress::Socket(SocketAddr::V6(_)) => AddressType::Ipv6,
-            HostAddress::DomainName(..) => AddressType::Domain,
+            HostAddress::DomainName { .. } => AddressType::Domain,
         }
     }
 
@@ -313,7 +313,7 @@ impl AddressRef<'_> {
             (SocksVersion::V5, HostAddress::Socket(SocketAddr::V6(_))) => {
                 AddressType::serialized_len() + size_of::<u16>() + 16
             }
-            (SocksVersion::V5, HostAddress::DomainName(host, _)) => {
+            (SocksVersion::V5, HostAddress::DomainName { host, .. }) => {
                 AddressType::serialized_len() + size_of::<u8>() + host.len() + size_of::<u16>()
             }
         }
@@ -342,7 +342,7 @@ impl AddressRef<'_> {
                 buf.write_u16::<BigEndian>(socket.port()).unwrap();
                 buf
             }
-            (SocksVersion::V5, HostAddress::DomainName(host, port)) => {
+            (SocksVersion::V5, HostAddress::DomainName { host, port }) => {
                 #[expect(
                     clippy::cast_possible_truncation,
                     reason = "SOCKS5 protocol limits domain name to 255 bytes, which fits in u8"

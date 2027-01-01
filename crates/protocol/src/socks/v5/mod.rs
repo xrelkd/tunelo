@@ -4,7 +4,6 @@ use std::{collections::HashSet, convert::TryFrom};
 
 use snafu::ResultExt;
 use tokio::io::{AsyncRead, AsyncReadExt};
-use tunelo_base::authentication::AuthenticationMethod;
 
 pub use self::datagram::Datagram;
 use crate::socks::{Address, AddressType, Error, SocksCommand, SocksVersion, consts, error};
@@ -31,15 +30,6 @@ impl std::fmt::Display for Method {
             Self::GSSAPI => write!(f, "GSSAPI"),
             Self::UsernamePassword => write!(f, "Username/password authentication method"),
             Self::NotAcceptable => write!(f, "Not acceptable authentication method"),
-        }
-    }
-}
-
-impl From<AuthenticationMethod> for Method {
-    fn from(method: AuthenticationMethod) -> Self {
-        match method {
-            AuthenticationMethod::NoAuthentication => Self::NoAuthentication,
-            AuthenticationMethod::UsernamePassword => Self::UsernamePassword,
         }
     }
 }

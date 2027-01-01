@@ -3,7 +3,7 @@ use std::str::FromStr;
 use bytes::{Bytes, BytesMut};
 use http::{HeaderMap, HeaderValue, Method, header::HeaderName};
 use snafu::ResultExt;
-use tunelo_base::common::HostAddress;
+use tunelo_base::HostAddress;
 use url::Url;
 
 use crate::http::{Error, Result, error};

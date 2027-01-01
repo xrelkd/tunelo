@@ -2,7 +2,7 @@ use std::net::SocketAddr;
 
 use bytes::BytesMut;
 use snafu::ResultExt;
-use tunelo_base::common::HostAddress;
+use tunelo_base::HostAddress;
 
 use crate::socks::{Address, AddressRef, AddressType, Error, SocksVersion, error};
 

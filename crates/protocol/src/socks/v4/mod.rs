@@ -5,7 +5,7 @@ use std::{
 
 use snafu::ResultExt;
 use tokio::io::{AsyncRead, AsyncReadExt};
-use tunelo_base::common::HostAddress;
+use tunelo_base::HostAddress;
 
 use crate::socks::{Address, Error, SocksVersion, consts, error};
 
@@ -183,7 +183,7 @@ impl Request {
                 }
                 SocketAddr::V6(_) => unreachable!(),
             },
-            HostAddress::DomainName(host, _) => {
+            HostAddress::DomainName { host, .. } => {
                 buf.extend(&[0x00, 0x00, 0x00, 0x07]);
 
                 // user ID
