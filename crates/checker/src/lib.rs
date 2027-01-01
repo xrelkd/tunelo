@@ -1,21 +1,11 @@
-pub mod config;
-pub mod engine;
 mod error;
-mod prober;
+mod execution;
+mod probe;
 mod report;
-mod simple;
 
 pub use self::{
-    config::CheckTaskConfig,
-    engine::{
-        CheckEvent, CheckSummary, CheckerBuilder, CheckerError, CheckerEvents, CheckerHandle,
-        RunningChecker,
-    },
-    error::{Error, ReportError},
-    prober::{
-        BasicProber, BasicProberReport, HttpMethod, HttpProber, HttpProberReport, LivenessProber,
-        LivenessProberReport, Prober, ProberReport,
-    },
-    report::TaskReport,
-    simple::SimpleProxyChecker,
+    error::{CheckError, ProbeError},
+    execution::{CheckControl, CheckEvent, CheckEvents, CheckOptions, CheckRun, Checker},
+    probe::{HttpMethod, ProbeSpec},
+    report::{CheckSummary, ProbeDetail, ProbeReport, ProbeStatus, TargetReport},
 };
