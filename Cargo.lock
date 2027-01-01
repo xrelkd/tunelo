@@ -1276,6 +1276,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "tunelo-integration-tests"
+version = "0.1.13"
+dependencies = [
+ "httparse",
+ "tokio",
+ "tunelo-base",
+ "tunelo-checker",
+ "tunelo-client",
+ "tunelo-protocol",
+ "tunelo-server",
+ "url",
+]
+
+[[package]]
 name = "tunelo-protocol"
 version = "0.1.13"
 dependencies = [
