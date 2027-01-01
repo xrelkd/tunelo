@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use tunelo_base::common::ProxyHost;
+use tunelo_base::ProxyEndpoint;
 
 pub use crate::{
     prober::{LivenessProber, LivenessProberReport, Prober},
@@ -9,18 +9,20 @@ pub use crate::{
 
 #[derive(Clone, Debug)]
 pub struct SimpleProxyChecker {
-    proxy_server: ProxyHost,
+    proxy_server: ProxyEndpoint,
     probers: Vec<Prober>,
 }
 
 impl SimpleProxyChecker {
     #[inline]
     #[must_use]
-    pub const fn new(proxy_server: ProxyHost) -> Self { Self { proxy_server, probers: Vec::new() } }
+    pub const fn new(proxy_server: ProxyEndpoint) -> Self {
+        Self { proxy_server, probers: Vec::new() }
+    }
 
     #[inline]
     #[must_use]
-    pub fn with_probers(proxy_server: ProxyHost, probers: &[Prober]) -> Self {
+    pub fn with_probers(proxy_server: ProxyEndpoint, probers: &[Prober]) -> Self {
         let probers = probers.to_vec();
         Self { proxy_server, probers }
     }
@@ -29,7 +31,10 @@ impl SimpleProxyChecker {
     pub fn add_prober(&mut self, prober: Prober) { self.probers.push(prober); }
 
     #[inline]
-    pub async fn prepare(self, timeout: Option<Duration>) -> (ProxyHost, Vec<Prober>, TaskReport) {
+    pub async fn prepare(
+        self,
+        timeout: Option<Duration>,
+    ) -> (ProxyEndpoint, Vec<Prober>, TaskReport) {
         let liveness_report = match timeout {
             None => self.check_liveness().await,
             Some(t) => tokio::time::timeout(t, self.check_liveness())
@@ -85,5 +90,5 @@ impl SimpleProxyChecker {
 
     #[inline]
     #[must_use]
-    pub const fn proxy_server(&self) -> &ProxyHost { &self.proxy_server }
+    pub const fn proxy_server(&self) -> &ProxyEndpoint { &self.proxy_server }
 }

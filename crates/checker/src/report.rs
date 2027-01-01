@@ -1,10 +1,10 @@
-use tunelo_base::common::ProxyHost;
+use tunelo_base::ProxyEndpoint;
 
 use crate::prober::{BasicProberReport, HttpProberReport, LivenessProberReport, ProberReport};
 
 #[derive(Clone, Debug)]
 pub struct TaskReport {
-    pub proxy_server: ProxyHost,
+    pub proxy_server: ProxyEndpoint,
     pub liveness_report: LivenessProberReport,
     pub prober_reports: Vec<ProberReport>,
 }

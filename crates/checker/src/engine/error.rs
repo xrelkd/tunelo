@@ -10,13 +10,13 @@ pub enum CheckerError {
     NoProbes,
 
     #[snafu(display("Invalid target URI `{uri}`: {source}"))]
-    InvalidTargetUri { uri: String, source: tunelo_base::common::ProxyHostError },
+    InvalidTargetUri { uri: String, source: tunelo_base::ProxyEndpointError },
 
     #[snafu(display("Could not read targets file {}: {source}", path.display()))]
     ReadTargetsFile { path: std::path::PathBuf, source: std::io::Error },
 
     #[snafu(display("Could not parse target line `{line}`: {source}"))]
-    ParseTargetLine { line: String, source: tunelo_base::common::ProxyHostError },
+    ParseTargetLine { line: String, source: tunelo_base::ProxyEndpointError },
 
     #[snafu(display("Invalid probe URL `{url}`: {source}"))]
     InvalidProbeUrl { url: String, source: url::ParseError },

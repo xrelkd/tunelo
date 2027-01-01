@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use tunelo_base::common::ProxyHost;
+use tunelo_base::ProxyEndpoint;
 
 mod basic;
 mod http;
@@ -37,7 +37,11 @@ impl Prober {
         }
     }
 
-    pub async fn probe(self, proxy_server: &ProxyHost, timeout: Option<Duration>) -> ProberReport {
+    pub async fn probe(
+        self,
+        proxy_server: &ProxyEndpoint,
+        timeout: Option<Duration>,
+    ) -> ProberReport {
         match timeout {
             Some(timeout) => {
                 let timeout_report = self.timeout_report();
@@ -50,7 +54,7 @@ impl Prober {
         }
     }
 
-    async fn probe_internal(self, proxy_server: &ProxyHost) -> ProberReport {
+    async fn probe_internal(self, proxy_server: &ProxyEndpoint) -> ProberReport {
         match self {
             Self::Liveness(prober) => ProberReport::Liveness(prober.probe(proxy_server).await),
             Self::Basic(prober) => {

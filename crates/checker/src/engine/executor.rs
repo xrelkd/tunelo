@@ -3,7 +3,7 @@ use std::sync::Arc;
 use futures::stream::{FuturesUnordered, StreamExt};
 use tokio::sync::{Semaphore, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
-use tunelo_base::common::ProxyHost;
+use tunelo_base::ProxyEndpoint;
 
 use crate::{
     config::{CheckTaskConfig, HttpMethodConfig, ProbeConfig, TargetConfig},
@@ -99,7 +99,7 @@ impl Executor {
     }
 }
 
-fn load_targets(configs: &[TargetConfig]) -> Result<Vec<ProxyHost>, CheckerError> {
+fn load_targets(configs: &[TargetConfig]) -> Result<Vec<ProxyEndpoint>, CheckerError> {
     let mut out = Vec::new();
     for c in configs {
         match c {
@@ -113,7 +113,7 @@ fn load_targets(configs: &[TargetConfig]) -> Result<Vec<ProxyHost>, CheckerError
                     if line.is_empty() || line.starts_with('#') {
                         continue;
                     }
-                    let host: ProxyHost = line.parse().map_err(|source| {
+                    let host: ProxyEndpoint = line.parse().map_err(|source| {
                         CheckerError::ParseTargetLine { line: line.to_owned(), source }
                     })?;
                     out.push(host);

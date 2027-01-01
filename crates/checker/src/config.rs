@@ -1,6 +1,6 @@
 use std::{path::PathBuf, time::Duration};
 
-use tunelo_base::common::{HostAddress, ProxyHost};
+use tunelo_base::{HostAddress, ProxyEndpoint};
 
 /// Domain task configuration (no serde). Binaries handle deserialization.
 #[derive(Clone, Debug)]
@@ -13,7 +13,7 @@ pub struct CheckTaskConfig {
 
 #[derive(Clone, Debug)]
 pub enum TargetConfig {
-    Uri(ProxyHost),
+    Uri(ProxyEndpoint),
     File(PathBuf),
 }
 

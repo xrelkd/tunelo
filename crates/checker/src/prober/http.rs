@@ -3,8 +3,8 @@ use std::{fmt, sync::Arc};
 use snafu::ResultExt;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio_rustls::{TlsConnector, rustls};
-use tunelo_base::common::{HostAddress, ProxyHost};
-use tunelo_client::ProxyStream;
+use tunelo_base::{HostAddress, ProxyEndpoint};
+use tunelo_client::{ProxyClient, Route};
 use url::Url;
 
 use crate::error::{self, Error, ReportError};
@@ -56,20 +56,18 @@ impl HttpProber {
     ///
     /// # Errors
     ///
-    /// Returns an error if:
-    /// - Cannot connect to proxy server ([`Error::ConnectProxyServer`])
-    /// - Invalid DNS name ([`Error::InvalidDnsName`])
-    /// - Connection fails ([`Error::ConnectProxyServer`])
+    /// Returns an error if the probe fails.
     pub async fn probe(
         self,
-        proxy_server: &ProxyHost,
+        proxy_server: &ProxyEndpoint,
         report: &mut HttpProberReport,
     ) -> Result<(), Error> {
         report.url = Some(self.url.clone());
         report.method = Some(self.method);
 
         let destination = self.destination_address()?;
-        let stream = ProxyStream::connect_with_proxy(proxy_server, &destination)
+        let stream = ProxyClient::new(Route::single(proxy_server.clone()))
+            .connect(&destination)
             .await
             .context(error::ConnectProxyServerSnafu)?;
         report.destination_reachable = true;
@@ -78,33 +76,30 @@ impl HttpProber {
         match self.url.scheme() {
             "http" => self.check_http(stream, report).await,
             "https" => {
-                let stream = {
-                    let server_name = {
-                        let dns_name = self.host()?;
-                        rustls_pki_types::ServerName::try_from(dns_name.as_str())
-                            .with_context(|_| error::InvalidDnsNameSnafu {
-                                dns_name: dns_name.clone(),
-                            })?
-                            .to_owned()
-                    };
-
-                    let connector = {
-                        // TODO: use `lazy_static` to initialize?
-                        let mut root_store = rustls::RootCertStore::empty();
-                        root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-
-                        let config = rustls::ClientConfig::builder()
-                            .with_root_certificates(root_store)
-                            .with_no_client_auth();
-
-                        TlsConnector::from(Arc::new(config))
-                    };
-
-                    connector
-                        .connect(server_name, stream)
-                        .await
-                        .context(error::InitializeTlsStreamSnafu)?
+                let server_name = {
+                    let dns_name = self.host()?;
+                    rustls_pki_types::ServerName::try_from(dns_name.as_str())
+                        .with_context(|_| error::InvalidDnsNameSnafu {
+                            dns_name: dns_name.clone(),
+                        })?
+                        .to_owned()
                 };
+
+                let connector = {
+                    let mut root_store = rustls::RootCertStore::empty();
+                    root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+
+                    let config = rustls::ClientConfig::builder()
+                        .with_root_certificates(root_store)
+                        .with_no_client_auth();
+
+                    TlsConnector::from(Arc::new(config))
+                };
+
+                let stream = connector
+                    .connect(server_name, stream)
+                    .await
+                    .context(error::InitializeTlsStreamSnafu)?;
 
                 self.check_http(stream, report).await
             }
@@ -133,6 +128,12 @@ impl HttpProber {
         if res.is_complete() {
             drop(stream.shutdown().await);
             report.response_code = response.code;
+            if response.code != Some(self.expected_response_code) {
+                return Err(Error::UnexpectedHttpStatus {
+                    expected: self.expected_response_code,
+                    actual: response.code,
+                });
+            }
             return Ok(());
         }
 
@@ -160,8 +161,7 @@ impl HttpProber {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::NoHostProvided`] if the URL has no host.
-    /// Returns [`Error::NoPortProvided`] if the URL has no port.
+    /// Returns an error if the URL has no host or port.
     #[inline]
     pub fn destination_address(&self) -> Result<HostAddress, Error> {
         Ok(HostAddress::new(&self.host()?, self.port()?))

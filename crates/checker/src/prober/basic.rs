@@ -1,7 +1,7 @@
 use snafu::ResultExt;
 use tokio::io::AsyncWriteExt;
-use tunelo_base::common::{HostAddress, ProxyHost};
-use tunelo_client::ProxyStream;
+use tunelo_base::{HostAddress, ProxyEndpoint};
+use tunelo_client::{ProxyClient, Route};
 
 use crate::{Error, ReportError, error};
 
@@ -46,16 +46,16 @@ impl BasicProber {
     #[inline]
     pub async fn probe(
         self,
-        proxy_server: &ProxyHost,
+        proxy_server: &ProxyEndpoint,
         report: &mut BasicProberReport,
     ) -> Result<(), Error> {
         report.destination = Some(self.destination.clone());
-        let stream = ProxyStream::connect_with_proxy(proxy_server, &self.destination)
+        let stream = ProxyClient::new(Route::single(proxy_server.clone()))
+            .connect(&self.destination)
             .await
             .context(error::ConnectProxyServerSnafu)?;
 
         report.destination_reachable = true;
-
         stream.into_inner().shutdown().await.context(error::ShutdownSnafu)?;
 
         Ok(())

@@ -1,5 +1,5 @@
-use tunelo_base::common::{ProxyHost, ProxyStrategy};
-use tunelo_client::ProxyConnector;
+use tunelo_base::ProxyEndpoint;
+use tunelo_client::{ProxyClient, Route};
 
 use crate::{Error, ReportError};
 
@@ -12,15 +12,13 @@ impl Default for LivenessProber {
 
 impl LivenessProber {
     #[inline]
-    pub async fn probe(self, proxy_server: &ProxyHost) -> LivenessProberReport {
+    pub async fn probe(self, proxy_server: &ProxyEndpoint) -> LivenessProberReport {
         let mut report = LivenessProberReport::default();
-        let alive =
-            ProxyConnector::probe_liveness(&ProxyStrategy::Single(proxy_server.clone()), None)
-                .await;
+        let result = ProxyClient::new(Route::single(proxy_server.clone())).probe_liveness().await;
 
-        match alive {
-            Ok(alive) => {
-                report.alive = alive;
+        match result {
+            Ok(()) => {
+                report.alive = true;
                 report.error = None;
             }
             Err(source) => {

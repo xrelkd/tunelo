@@ -5,13 +5,13 @@ pub use self::report::ReportError;
 #[derive(Debug, Snafu)]
 #[snafu(visibility(pub(crate)))]
 pub enum Error {
-    #[snafu(display("Could not connect proxy server, error: {}", source))]
+    #[snafu(display("Could not connect proxy server, error: {source}"))]
     ConnectProxyServer { source: tunelo_client::Error },
 
-    #[snafu(display("Could not initialize TLS stream, error: {}", source))]
+    #[snafu(display("Could not initialize TLS stream, error: {source}"))]
     InitializeTlsStream { source: std::io::Error },
 
-    #[snafu(display("Error occurred when shutdown, error: {}", source))]
+    #[snafu(display("Error occurred when shutdown, error: {source}"))]
     Shutdown { source: std::io::Error },
 
     #[snafu(display("No host is provided"))]
@@ -23,23 +23,26 @@ pub enum Error {
     #[snafu(display("No path is provided"))]
     NoPathProvided,
 
-    #[snafu(display("Unknown scheme: {}", scheme))]
+    #[snafu(display("Unknown scheme: {scheme}"))]
     UnknownScheme { scheme: String },
 
-    #[snafu(display("Could not read HTTP response, error: {}", source))]
+    #[snafu(display("Could not read HTTP response, error: {source}"))]
     ReadHttpResponse { source: std::io::Error },
 
-    #[snafu(display("Could not write HTTP request, error: {}", source))]
+    #[snafu(display("Could not write HTTP request, error: {source}"))]
     WriteHttpRequest { source: std::io::Error },
 
-    #[snafu(display("Could not parse HTTP request, error: {}", source))]
+    #[snafu(display("Could not parse HTTP request, error: {source}"))]
     ParseHttpRequest { source: httparse::Error },
 
-    #[snafu(display("Could not parse HTTP response, error: {}", source))]
+    #[snafu(display("Could not parse HTTP response, error: {source}"))]
     ParseHttpResponse { source: httparse::Error },
 
     #[snafu(display("Incomplete HTTP response"))]
     IncompleteHttpResponse,
+
+    #[snafu(display("Unexpected HTTP status code: expected {expected}, got {actual:?}"))]
+    UnexpectedHttpStatus { expected: u16, actual: Option<u16> },
 
     #[snafu(display("Could not construct a DNSNameRef from `{dns_name}`, error: {source}"))]
     InvalidDnsName { dns_name: String, source: rustls_pki_types::InvalidDnsNameError },
@@ -85,11 +88,14 @@ mod report {
         #[snafu(display("Could not parse HTTP request, error: {source}"))]
         ParseHttpRequest { source: httparse::Error },
 
-        #[snafu(display("Could not parse HTTP response, error: {source}",))]
+        #[snafu(display("Could not parse HTTP response, error: {source}"))]
         ParseHttpResponse { source: httparse::Error },
 
         #[snafu(display("Incomplete HTTP response"))]
         IncompleteHttpResponse,
+
+        #[snafu(display("Unexpected HTTP status code: expected {expected}, got {actual:?}"))]
+        UnexpectedHttpStatus { expected: u16, actual: Option<u16> },
 
         #[snafu(display("Invalid DNS name `{dns_name}`"))]
         InvalidDnsName { dns_name: String },
@@ -121,6 +127,9 @@ mod report {
                 Error::ParseHttpRequest { source } => Self::ParseHttpRequest { source },
                 Error::ParseHttpResponse { source } => Self::ParseHttpResponse { source },
                 Error::IncompleteHttpResponse => Self::IncompleteHttpResponse,
+                Error::UnexpectedHttpStatus { expected, actual } => {
+                    Self::UnexpectedHttpStatus { expected, actual }
+                }
                 Error::InvalidDnsName { dns_name, .. } => Self::InvalidDnsName { dns_name },
                 Error::Timeout => Self::Timeout,
             }

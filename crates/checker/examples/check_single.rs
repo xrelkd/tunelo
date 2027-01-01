@@ -1,12 +1,12 @@
 use std::time::Duration;
 
-use tunelo_base::common::{HostAddress, ProxyHost};
+use tunelo_base::{HostAddress, ProxyEndpoint};
 use tunelo_checker::{BasicProber, HttpProber, SimpleProxyChecker};
 use url::Url;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let proxy: ProxyHost = "socks5://127.0.0.1:1080".parse()?;
+    let proxy: ProxyEndpoint = "socks5://127.0.0.1:1080".parse()?;
     let checker = SimpleProxyChecker::with_probers(
         proxy,
         &[
