@@ -200,17 +200,15 @@ fn spawn_listeners(
     }
     let filter = Arc::new(filter);
 
-    let transport = match config.upstream.mode {
-        domain::UpstreamMode::Direct => Arc::new(Transport::direct(resolver, filter)),
-        domain::UpstreamMode::Chain => {
-            let hosts = config.upstream.chain.clone();
-            let route = Route::try_new(hosts)
-                .map_err(|source| EngineError::InvalidUpstreamRoute { source })?;
-            Arc::new(
-                Transport::proxy(resolver, filter, &route)
-                    .map_err(|source| EngineError::Transport { source })?,
-            )
-        }
+    let transport = if config.upstream.proxies.is_empty() {
+        Arc::new(Transport::direct(resolver, filter))
+    } else {
+        let route = Route::try_new(config.upstream.proxies.clone())
+            .map_err(|source| EngineError::InvalidUpstreamRoute { source })?;
+        Arc::new(
+            Transport::proxy(resolver, filter, &route)
+                .map_err(|source| EngineError::Transport { source })?,
+        )
     };
 
     let auth = Arc::new(Mutex::new(AuthenticationManager::new()));

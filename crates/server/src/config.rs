@@ -41,13 +41,12 @@ pub struct HttpListenerConfig {
 
 #[derive(Clone, Debug, Default)]
 pub struct UpstreamConfig {
-    pub mode: UpstreamMode,
-    pub chain: Vec<ProxyEndpoint>,
+    /// Ordered upstream proxy endpoints.
+    /// Empty means direct connection.
+    pub proxies: Vec<ProxyEndpoint>,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum UpstreamMode {
-    #[default]
-    Direct,
-    Chain,
+impl UpstreamConfig {
+    #[must_use]
+    pub const fn is_direct(&self) -> bool { self.proxies.is_empty() }
 }
