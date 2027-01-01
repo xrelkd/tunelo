@@ -18,7 +18,10 @@ tokio = { workspace = true, features = ["io-util"] }
 
 byteorder = { workspace = true }
 bytes     = { workspace = true }
+http      = { workspace = true }
+httparse  = { workspace = true }
 snafu     = { workspace = true }
+url       = { workspace = true }
 
 tunelo-base = { workspace = true }
 
