@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use tunelo_base::HostAddress;
 use tunelo_checker::{CheckOptions, HttpMethod};
 
-pub const DEFAULT_JOB_YAML: &[u8] = include_bytes!("template.yaml");
+pub const DEFAULT_JOB_YAML: &[u8] = include_bytes!("template/default-config.yaml");
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
