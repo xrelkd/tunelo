@@ -15,10 +15,11 @@ pub trait Resolver: Send + Sync {
     fn resolve(&self, host: &str) -> Resolve;
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct DummyResolver;
 
 impl DummyResolver {
+    #[must_use]
     pub const fn new() -> Self { Self }
 }
 
@@ -35,7 +36,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dummy_resolver() -> Result<(), Box<dyn std::error::Error>> {
+    fn dummy_resolver_returns_unspecified_address() -> Result<(), Box<dyn std::error::Error>> {
         let resolver = DummyResolver::new();
 
         let result =

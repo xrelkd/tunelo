@@ -1,5 +1,4 @@
 use std::{
-    collections::HashSet,
     fmt,
     sync::{
         Arc,
@@ -7,19 +6,11 @@ use std::{
     },
 };
 
-use tokio::sync::Mutex;
-use tunelo_base::common::HostAddress;
-
 #[derive(Clone, Debug)]
 pub struct TransportMetrics {
-    received_bytes: Arc<AtomicUsize>,
-    transmitted_bytes: Arc<AtomicUsize>,
-    relay_counter: Counter,
-    client_counter: Counter,
-    remote_counter: Counter,
-
-    // TODO: use `destinations`
-    _destinations: Arc<Mutex<HashSet<HostAddress>>>,
+    relay: Counter,
+    client: Counter,
+    remote: Counter,
 }
 
 #[derive(Clone, Debug)]
@@ -30,6 +21,7 @@ pub struct Counter {
 
 impl Counter {
     #[inline]
+    #[must_use]
     pub fn new(n: usize) -> Self {
         let current = Arc::new(AtomicUsize::new(n));
         let accumulated = Arc::new(AtomicUsize::new(n));
@@ -37,6 +29,7 @@ impl Counter {
     }
 
     #[inline]
+    #[must_use]
     pub fn zero() -> Self { Self::new(0) }
 
     #[inline]
@@ -49,9 +42,11 @@ impl Counter {
     pub fn decrease(&self) -> usize { self.current.fetch_sub(1, Ordering::SeqCst) }
 
     #[inline]
+    #[must_use]
     pub fn current(&self) -> usize { self.current.load(Ordering::Acquire) }
 
     #[inline]
+    #[must_use]
     pub fn accumulated(&self) -> usize { self.accumulated.load(Ordering::Acquire) }
 }
 
@@ -66,77 +61,58 @@ impl CounterHelper {
 }
 
 impl Drop for CounterHelper {
-    fn drop(&mut self) { let _ = self.0.decrease(); }
+    fn drop(&mut self) { let _unused = self.0.decrease(); }
 }
-
-// FIXME: re-implement this
-// impl StatMonitor for TransportMetrics {
-//     fn increase_tx(&mut self, n: usize) { self.transmitted_bytes.fetch_add(n,
-// Ordering::SeqCst); }
-//
-//     fn increase_rx(&mut self, n: usize) { self.received_bytes.fetch_add(n,
-// Ordering::SeqCst); } }
 
 impl Default for TransportMetrics {
     fn default() -> Self {
-        let received_bytes = Arc::new(AtomicUsize::new(0));
-        let transmitted_bytes = Arc::new(AtomicUsize::new(0));
-        let relay_counter = Counter::zero();
-        let client_counter = Counter::zero();
-        let remote_counter = Counter::zero();
-
-        let destinations = Arc::new(Mutex::new(HashSet::new()));
-
-        Self {
-            received_bytes,
-            transmitted_bytes,
-            relay_counter,
-            client_counter,
-            remote_counter,
-
-            _destinations: destinations,
-        }
+        Self { relay: Counter::zero(), client: Counter::zero(), remote: Counter::zero() }
     }
 }
 
 impl TransportMetrics {
     #[inline]
+    #[must_use]
     pub fn new() -> Self { Self::default() }
 
     #[inline]
-    pub fn reset(&mut self) { *self = Self::new(); }
+    #[must_use]
+    pub fn current_relay(&self) -> usize { self.relay.current() }
 
     #[inline]
-    pub fn current_relay(&self) -> usize { self.relay_counter.current() }
+    #[must_use]
+    pub fn accumulated_relay(&self) -> usize { self.relay.accumulated() }
 
     #[inline]
-    pub fn accumulated_relay(&self) -> usize { self.relay_counter.accumulated() }
+    #[must_use]
+    pub fn current_client(&self) -> usize { self.client.current() }
 
     #[inline]
-    pub fn current_client(&self) -> usize { self.client_counter.current() }
+    #[must_use]
+    pub fn accumulated_client(&self) -> usize { self.client.accumulated() }
 
     #[inline]
-    pub fn accumulated_client(&self) -> usize { self.client_counter.accumulated() }
+    #[must_use]
+    pub fn current_remote(&self) -> usize { self.remote.current() }
 
     #[inline]
-    pub fn current_remote(&self) -> usize { self.remote_counter.current() }
+    #[must_use]
+    pub fn accumulated_remote(&self) -> usize { self.remote.accumulated() }
 
     #[inline]
-    pub fn accumulated_remote(&self) -> usize { self.remote_counter.accumulated() }
+    #[must_use]
+    pub fn count_relay(&self) -> (CounterHelper, usize) { CounterHelper::count(self.relay.clone()) }
 
     #[inline]
-    pub fn count_relay(&self) -> (CounterHelper, usize) {
-        CounterHelper::count(self.relay_counter.clone())
-    }
-
-    #[inline]
+    #[must_use]
     pub fn count_client(&self) -> (CounterHelper, usize) {
-        CounterHelper::count(self.client_counter.clone())
+        CounterHelper::count(self.client.clone())
     }
 
     #[inline]
+    #[must_use]
     pub fn count_remote(&self) -> (CounterHelper, usize) {
-        CounterHelper::count(self.remote_counter.clone())
+        CounterHelper::count(self.remote.clone())
     }
 }
 
@@ -144,9 +120,7 @@ impl fmt::Display for TransportMetrics {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "rx: {} bytes, tx: {} bytes, client: {}/{}, relay: {}/{}, remote: {}/{}",
-            self.received_bytes.load(Ordering::SeqCst),
-            self.transmitted_bytes.load(Ordering::SeqCst),
+            "client: {}/{}, relay: {}/{}, remote: {}/{}",
             self.current_client(),
             self.accumulated_client(),
             self.current_relay(),
@@ -154,5 +128,44 @@ impl fmt::Display for TransportMetrics {
             self.current_remote(),
             self.accumulated_remote(),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn counter_tracks_current_and_accumulated() {
+        let counter = Counter::zero();
+
+        let (_guard1, prev1) = CounterHelper::count(counter.clone());
+        assert_eq!(prev1, 0);
+        assert_eq!(counter.current(), 1);
+        assert_eq!(counter.accumulated(), 1);
+
+        let (guard2, prev2) = CounterHelper::count(counter.clone());
+        assert_eq!(prev2, 1);
+        assert_eq!(counter.current(), 2);
+        assert_eq!(counter.accumulated(), 2);
+
+        drop(guard2);
+        assert_eq!(counter.current(), 1);
+        assert_eq!(counter.accumulated(), 2);
+    }
+
+    #[test]
+    fn transport_metrics_counters_are_independent() {
+        let metrics = TransportMetrics::new();
+        let (_client, _) = metrics.count_client();
+        let (_relay, _) = metrics.count_relay();
+        let (_remote, _) = metrics.count_remote();
+
+        assert_eq!(metrics.current_client(), 1);
+        assert_eq!(metrics.current_relay(), 1);
+        assert_eq!(metrics.current_remote(), 1);
+        assert_eq!(metrics.accumulated_client(), 1);
+        assert_eq!(metrics.accumulated_relay(), 1);
+        assert_eq!(metrics.accumulated_remote(), 1);
     }
 }

@@ -22,7 +22,6 @@ tokio = { workspace = true, features = [
   "sync",
   "time",
 ] }
-tokio-util = { workspace = true }
 
 snafu              = { workspace = true }
 trust-dns-resolver = { workspace = true }
