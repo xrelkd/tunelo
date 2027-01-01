@@ -30,4 +30,7 @@ pub enum Error {
 
     #[snafu(display("Could not resolve domain name via trust_dns_resolver, error: {}", source))]
     LookupTrustDnsResolver { source: trust_dns_resolver::error::ResolveError },
+
+    #[snafu(display("Relay I/O error: {source}"))]
+    RelayIo { source: std::io::Error },
 }

@@ -1,7 +1,8 @@
-mod acceptor;
+pub mod acceptor;
 mod connector;
 pub mod error;
 mod metrics;
+pub mod relay;
 mod resolver;
 // FIXME: uncomment this
 // mod stream_ext;
@@ -29,6 +30,7 @@ use self::{
 };
 pub use self::{
     error::Error,
+    relay::{CopyBidirectionalPipe, RelayContext, RelayPipe, RelayReport},
     resolver::{Resolver, TokioResolver, TrustDnsResolver},
     // FIXME: uncomment this
     // stream_ext::StatMonitor,
@@ -259,57 +261,38 @@ where
         Ok((stream, *addr))
     }
 
-    /// Relays data between a client and a remote stream.
+    /// Relays data between a client and a remote stream through the default
+    /// pipe.
     ///
     /// # Errors
     ///
-    /// Returns an error if reading, writing, or shutting down streams fails.
+    /// Returns an error if the relay fails.
     pub async fn relay<Client>(
         &self,
-        client: Client,
-        remote: Stream,
+        mut client: Client,
+        mut remote: Stream,
         on_finished: Option<Box<dyn FnOnce() + Send>>,
-    ) -> Result<(), Error>
+    ) -> Result<RelayReport, Error>
     where
         Client: Unpin + AsyncRead + AsyncWrite,
+        Stream: Unpin + AsyncRead + AsyncWrite,
     {
-        let (client_counter, _prev_count) = self.metrics.count_client();
-        let (remote_counter, _prev_count) = self.metrics.count_remote();
-        let (relay_counter, _prev_count) = self.metrics.count_relay();
+        let (_client_counter, _prev_count) = self.metrics.count_client();
+        let (_remote_counter, _prev_count) = self.metrics.count_remote();
+        let (_relay_counter, _prev_count) = self.metrics.count_relay();
 
-        let (mut client_reader, mut client_writer) = tokio::io::split(client);
-        let (mut remote_reader, mut remote_writer) = tokio::io::split(remote);
-
-        {
-            let half1 = tokio::io::copy(&mut client_reader, &mut remote_writer);
-            let half2 = tokio::io::copy(&mut remote_reader, &mut client_writer);
-
-            let _unused = futures::future::select(
-                Box::pin(async move {
-                    drop(half1.await);
-                }),
-                Box::pin(async move {
-                    drop(half2.await);
-                }),
-            )
-            .await;
-        }
+        let (client_to_upstream, upstream_to_client) =
+            tokio::io::copy_bidirectional(&mut client, &mut remote)
+                .await
+                .map_err(|source| Error::RelayIo { source })?;
 
         if let Some(on_finished) = on_finished {
             on_finished();
         }
 
-        let mut client = client_reader.unsplit(client_writer);
-        let mut remote = remote_reader.unsplit(remote_writer);
-
-        drop(remote.shutdown().await);
-        drop(remote_counter);
-
         drop(client.shutdown().await);
-        drop(client_counter);
+        drop(remote.shutdown().await);
 
-        drop(relay_counter);
-
-        Ok(())
+        Ok(RelayReport { client_to_upstream, upstream_to_client })
     }
 }
