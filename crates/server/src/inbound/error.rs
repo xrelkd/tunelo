@@ -7,6 +7,9 @@ use crate::inbound::{http, socks};
 #[derive(Debug, Snafu)]
 #[snafu(visibility(pub(crate)))]
 pub enum Error {
+    #[snafu(display("Client {peer_addr} denied by client ACL"))]
+    ClientDenied { peer_addr: SocketAddr },
+
     #[snafu(display("Failed to read initial protocol byte from {peer_addr}: {source}"))]
     DetectProtocol { peer_addr: SocketAddr, source: std::io::Error },
 

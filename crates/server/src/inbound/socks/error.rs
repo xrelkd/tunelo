@@ -27,6 +27,9 @@ pub enum Error {
     #[snafu(display("Could not establish connection with {}, error: {}", host, source))]
     ConnectRemoteHost { host: HostAddress, source: transport::Error },
 
+    #[snafu(display("Destination {host} denied by destination filter"))]
+    DestinationDenied { host: HostAddress },
+
     #[snafu(display("Unsupported SOCKS command: {}", command))]
     UnsupportedCommand { command: SocksCommand },
 

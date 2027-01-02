@@ -7,6 +7,7 @@ fn listener(protocols: Vec<InboundProtocol>) -> ListenerConfig {
         name: "test".to_owned(),
         listen: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 1080),
         protocols,
+        auth: super::ListenerAuthConfig::disabled(),
     }
 }
 

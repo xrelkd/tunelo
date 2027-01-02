@@ -3,19 +3,34 @@ use std::{
     sync::Arc,
 };
 
-use tokio::{io::AsyncWriteExt as _, sync::Mutex};
-use tunelo_filter::SimpleFilter;
+use tokio::io::AsyncWriteExt as _;
+use tunelo_filter::{AclFilter, AclMatcher, AclRule, FilterAction, SimpleFilter};
 use tunelo_transport::{HickoryResolver, Transport};
 
-use super::Handler;
+use super::{Handler, HandlerBuilder};
 use crate::{authentication::AuthenticationManager, config::InboundProtocol, inbound};
 
 fn test_handler(protocols: &[InboundProtocol]) -> Handler<tokio::net::TcpStream> {
+    test_handler_with_acl(protocols, AclFilter::allow_all())
+}
+
+fn test_handler_with_acl(
+    protocols: &[InboundProtocol],
+    client_acl: AclFilter,
+) -> Handler<tokio::net::TcpStream> {
     let resolver = Arc::new(HickoryResolver::new_default().expect("resolver"));
     let filter = Arc::new(SimpleFilter::deny_list());
     let transport = Arc::new(Transport::direct(resolver, filter));
-    let auth = Arc::new(Mutex::new(AuthenticationManager::new()));
-    Handler::new("test", protocols, transport, auth)
+    let auth = Arc::new(AuthenticationManager::new());
+    HandlerBuilder {
+        listener_name: "test".to_owned(),
+        protocols: protocols.to_vec(),
+        transport,
+        authentication_manager: auth,
+        client_acl,
+        destination_acl: AclFilter::allow_all(),
+    }
+    .build()
 }
 
 #[tokio::test]
@@ -124,4 +139,36 @@ async fn http_incomplete_request_eof_returns_http_error() {
         .await
         .unwrap_err();
     assert!(matches!(err, inbound::Error::Http { .. }));
+}
+
+#[tokio::test]
+async fn rejects_client_denied_by_acl_before_protocol_detection() {
+    let acl = AclFilter::new(
+        FilterAction::Deny,
+        vec![AclRule::new(FilterAction::Allow, AclMatcher::parse_client("127.0.0.1").unwrap())],
+    );
+    let handler = test_handler_with_acl(&[InboundProtocol::Http], acl);
+    let (_client, server) = tokio::io::duplex(64);
+    let err = handler
+        .handle(server, SocketAddr::new(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)), 1234))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, inbound::Error::ClientDenied { .. }));
+}
+
+#[tokio::test]
+async fn allows_client_permitted_by_acl() {
+    let acl = AclFilter::new(
+        FilterAction::Deny,
+        vec![AclRule::new(FilterAction::Allow, AclMatcher::parse_client("127.0.0.1").unwrap())],
+    );
+    let handler = test_handler_with_acl(&[InboundProtocol::Http], acl);
+    let (mut client, server) = tokio::io::duplex(64);
+    client.write_all(&[0x00]).await.unwrap();
+    let err = handler
+        .handle(server, SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 1234))
+        .await
+        .unwrap_err();
+    // Reached protocol detection (not denied by ACL).
+    assert!(matches!(err, inbound::Error::UnsupportedProtocol { byte: 0x00, .. }));
 }

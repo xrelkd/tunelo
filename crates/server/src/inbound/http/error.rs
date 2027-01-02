@@ -26,9 +26,15 @@ pub enum Error {
     #[snafu(display("Could not establish connection with {host}, error: {source}"))]
     ConnectRemoteHost { host: HostAddress, source: Box<transport::Error> },
 
+    #[snafu(display("Destination {host} denied by destination filter"))]
+    DestinationDenied { host: HostAddress },
+
     #[snafu(display("Could not parse HTTP request: {source}"))]
     ParseRequest { source: tunelo_protocol::http::Error },
 
     #[snafu(display("No host is provided"))]
     NoHostProvided,
+
+    #[snafu(display("Proxy authentication required"))]
+    AuthenticationRequired,
 }

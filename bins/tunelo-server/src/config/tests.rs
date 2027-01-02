@@ -270,3 +270,329 @@ server:
     let err = cfg.try_into_domain().unwrap_err();
     assert!(err.contains("idle_timeout_ms"));
 }
+
+#[test]
+fn acl_config_deserializes_and_maps_to_domain() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+acl:
+  clients:
+    default: deny
+    rules:
+      - action: allow
+        cidr: 127.0.0.1/32
+      - action: allow
+        cidr: 192.168.1.0/24
+  destinations:
+    default: allow
+    rules:
+      - action: deny
+        cidr: 127.0.0.0/8
+      - action: deny
+        domain: localhost
+      - action: deny
+        domain_wildcard: "*.internal.example"
+      - action: deny
+        port: 25
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let domain = cfg.try_into_domain().unwrap();
+
+    assert_eq!(
+        domain.acl.client.check_client_ip("127.0.0.1".parse().unwrap()),
+        tunelo_filter::FilterAction::Allow
+    );
+    assert_eq!(
+        domain.acl.client.check_client_ip("10.0.0.1".parse().unwrap()),
+        tunelo_filter::FilterAction::Deny
+    );
+    assert_eq!(
+        domain.acl.destination.check_host_address(&tunelo_base::HostAddress::DomainName {
+            host: "localhost".to_owned(),
+            port: 80,
+        }),
+        tunelo_filter::FilterAction::Deny
+    );
+    assert_eq!(
+        domain.acl.destination.check_host_address(&tunelo_base::HostAddress::DomainName {
+            host: "api.internal.example".to_owned(),
+            port: 443,
+        }),
+        tunelo_filter::FilterAction::Deny
+    );
+    assert_eq!(
+        domain.acl.destination.check_host_address(&tunelo_base::HostAddress::DomainName {
+            host: "example.com".to_owned(),
+            port: 443,
+        }),
+        tunelo_filter::FilterAction::Allow
+    );
+}
+
+#[test]
+fn acl_client_default_deny_with_empty_rules_denies_all() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+acl:
+  clients:
+    default: deny
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let domain = cfg.try_into_domain().unwrap();
+    assert_eq!(
+        domain.acl.client.check_client_ip("127.0.0.1".parse().unwrap()),
+        tunelo_filter::FilterAction::Deny
+    );
+}
+
+#[test]
+fn acl_rejects_invalid_client_matcher() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+acl:
+  clients:
+    default: deny
+    rules:
+      - action: allow
+        cidr: "not-an-ip"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("acl.clients.rules"));
+}
+
+#[test]
+fn acl_rejects_invalid_destination_matcher() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+acl:
+  destinations:
+    rules:
+      - action: deny
+        socket: "not-a-socket"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("acl.destinations.rules"));
+}
+
+#[test]
+fn acl_rejects_rule_with_multiple_matchers() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+acl:
+  destinations:
+    rules:
+      - action: allow
+        port: 80
+        domain: example.com
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("exactly one matcher field"));
+}
+
+#[test]
+fn omitted_acl_defaults_to_allow_all() {
+    let cfg = Config::default();
+    let domain = cfg.try_into_domain().unwrap();
+    assert_eq!(
+        domain.acl.client.check_client_ip("203.0.113.1".parse().unwrap()),
+        tunelo_filter::FilterAction::Allow
+    );
+    assert_eq!(
+        domain.acl.destination.check_host_address(&tunelo_base::HostAddress::DomainName {
+            host: "example.com".to_owned(),
+            port: 443,
+        }),
+        tunelo_filter::FilterAction::Allow
+    );
+}
+
+#[test]
+fn auth_defaults_to_none() {
+    let cfg = Config::default();
+    let domain = cfg.try_into_domain().expect("default config should be valid");
+    assert!(domain.listeners.iter().all(|l| !l.auth.is_required()));
+}
+
+#[test]
+fn listener_auth_required_with_password_maps_to_domain() {
+    let yaml = r#"
+auth:
+  users:
+    - username: alice
+      password: secret
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+      auth:
+        mode: required
+        realm: MyRealm
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let domain = cfg.try_into_domain().unwrap();
+    let auth = &domain.listeners[0].auth;
+    assert!(auth.is_required());
+    assert_eq!(auth.realm, "MyRealm");
+    assert_eq!(auth.users.get(b"alice".as_slice()), Some(&b"secret".to_vec()));
+}
+
+#[test]
+#[expect(unsafe_code, reason = "test mutates process env in isolated nextest process")]
+fn listener_auth_required_with_password_env_maps_to_domain() {
+    // SAFETY: nextest runs each test in its own process.
+    unsafe { std::env::set_var("TUNELO_TEST_AUTH_PASSWORD", "env-secret") };
+    let yaml = r#"
+auth:
+  users:
+    - username: alice
+      password_env: TUNELO_TEST_AUTH_PASSWORD
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+      auth:
+        mode: required
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let domain = cfg.try_into_domain().unwrap();
+    let auth = &domain.listeners[0].auth;
+    assert!(auth.is_required());
+    assert_eq!(auth.users.get(b"alice".as_slice()), Some(&b"env-secret".to_vec()));
+    unsafe { std::env::remove_var("TUNELO_TEST_AUTH_PASSWORD") };
+}
+
+#[test]
+fn rejects_required_auth_without_users() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+      auth:
+        mode: required
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("no auth.users are configured"));
+}
+
+#[test]
+fn rejects_duplicate_auth_usernames() {
+    let yaml = r#"
+auth:
+  users:
+    - username: alice
+      password: one
+    - username: alice
+      password: two
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("duplicate username"));
+}
+
+#[test]
+fn rejects_auth_user_without_password_source() {
+    let yaml = r#"
+auth:
+  users:
+    - username: alice
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("password"));
+}
+
+#[test]
+fn rejects_auth_user_with_both_password_sources() {
+    let yaml = r#"
+auth:
+  users:
+    - username: alice
+      password: one
+      password_env: SOME_ENV
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("exactly one"));
+}
+
+#[test]
+fn rejects_empty_auth_username() {
+    let yaml = r#"
+auth:
+  users:
+    - username: "   "
+      password: secret
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("username must not be empty"));
+}
+
+#[test]
+fn rejects_invalid_auth_realm() {
+    let yaml = r#"
+auth:
+  users:
+    - username: alice
+      password: secret
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+      auth:
+        mode: required
+        realm: "bad\"realm"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("realm"));
+}

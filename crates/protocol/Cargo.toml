@@ -16,6 +16,7 @@ tracing = { workspace = true }
 
 tokio = { workspace = true, features = ["io-util"] }
 
+base64    = { workspace = true }
 byteorder = { workspace = true }
 bytes     = { workspace = true }
 http      = { workspace = true }

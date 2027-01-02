@@ -1,3 +1,5 @@
+mod acl;
+mod auth;
 mod limits;
 mod listener;
 mod server;
@@ -8,13 +10,16 @@ mod upstream;
 #[cfg(test)]
 mod tests;
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 pub use tunelo_cli_common::logging::LogConfig;
 use tunelo_server::config as domain;
 
-pub use self::{server::ServerSection, upstream::UpstreamConfig};
+pub use self::{auth::AuthConfig, server::ServerSection, upstream::UpstreamConfig};
 
 pub const DEFAULT_SERVER_YAML: &[u8] = include_bytes!("template/server.yaml");
 
@@ -28,6 +33,11 @@ pub struct Config {
     /// Optional upstream proxy chain. Omit for direct connections.
     #[serde(default)]
     pub upstream: Option<UpstreamConfig>,
+    #[serde(default)]
+    pub acl: acl::AclConfig,
+    /// Optional proxy authentication users/mode settings.
+    #[serde(default)]
+    pub auth: AuthConfig,
 }
 
 impl Default for Config {
@@ -46,10 +56,12 @@ impl Config {
         if self.server.listeners.is_empty() {
             return Err("no listeners configured".to_owned());
         }
+        let users = self.auth.resolve_users()?;
         // listen conflict check
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         for l in &self.server.listeners {
             l.validate()?;
+            drop(l.auth().try_into_domain(&users, l.name())?);
             let addr = l.listen();
             if !seen.insert(addr) {
                 return Err(format!("duplicate listen address: {addr}"));
@@ -66,18 +78,25 @@ impl Config {
         }
         let _: domain::LimitsConfig = self.server.limits.clone().try_into_domain()?;
         let _: domain::TimeoutsConfig = self.server.timeouts.clone().try_into_domain()?;
+        drop(self.acl.clone().try_into_domain()?);
         Ok(())
     }
 
     pub fn try_into_domain(self) -> Result<domain::ServerConfig, String> {
         self.validate()?;
+        let users = self.auth.resolve_users()?;
         let upstream = self.upstream.map(UpstreamConfig::try_into_domain).transpose()?;
+        let mut listeners = Vec::with_capacity(self.server.listeners.len());
+        for listener in self.server.listeners {
+            listeners.push(listener.try_into_domain(&users)?);
+        }
         Ok(domain::ServerConfig {
             shutdown: self.server.shutdown.into(),
-            listeners: self.server.listeners.into_iter().map(Into::into).collect(),
+            listeners,
             upstream,
             limits: self.server.limits.try_into_domain()?,
             timeouts: self.server.timeouts.try_into_domain()?,
+            acl: self.acl.try_into_domain()?,
         })
     }
 }

@@ -2,8 +2,11 @@ use std::path::Path;
 
 use tunelo_server::config as domain;
 
-use super::{Cli, config};
-use crate::{config as app_config, error::Error};
+use crate::{
+    cli::{Cli, config},
+    config as app_config,
+    error::Error,
+};
 
 pub fn serve(config: Option<&Path>, cli: &Cli) -> Result<(), Error> {
     let explicit = config.or(cli.config.as_deref());

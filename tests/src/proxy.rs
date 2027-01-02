@@ -4,7 +4,8 @@ use tokio::task::JoinHandle;
 use tunelo_base::ProxyEndpoint;
 use tunelo_server::{
     config::{
-        InboundProtocol, LimitsConfig, ListenerConfig, ServerConfig, ShutdownConfig, TimeoutsConfig,
+        AclConfig, InboundProtocol, LimitsConfig, ListenerAuthConfig, ListenerConfig, ServerConfig,
+        ShutdownConfig, TimeoutsConfig,
     },
     engine::ServerBuilder,
 };
@@ -86,6 +87,7 @@ pub fn socks5_listener(name: &str, port: u16) -> ListenerConfig {
         name: name.to_owned(),
         listen: SocketAddr::from(([127, 0, 0, 1], port)),
         protocols: vec![InboundProtocol::Socks5],
+        auth: ListenerAuthConfig::disabled(),
     }
 }
 
@@ -95,6 +97,7 @@ pub fn http_listener(name: &str, port: u16) -> ListenerConfig {
         name: name.to_owned(),
         listen: SocketAddr::from(([127, 0, 0, 1], port)),
         protocols: vec![InboundProtocol::Http],
+        auth: ListenerAuthConfig::disabled(),
     }
 }
 
@@ -104,6 +107,7 @@ pub fn mixed_listener(name: &str, port: u16) -> ListenerConfig {
         name: name.to_owned(),
         listen: SocketAddr::from(([127, 0, 0, 1], port)),
         protocols: vec![InboundProtocol::Socks4a, InboundProtocol::Socks5, InboundProtocol::Http],
+        auth: ListenerAuthConfig::disabled(),
     }
 }
 
@@ -115,6 +119,7 @@ pub fn direct_server_config(listener: ListenerConfig) -> ServerConfig {
         upstream: None,
         limits: LimitsConfig::default(),
         timeouts: TimeoutsConfig::default(),
+        acl: AclConfig::default(),
     }
 }
 

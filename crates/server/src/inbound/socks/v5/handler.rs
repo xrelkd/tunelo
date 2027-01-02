@@ -1,11 +1,9 @@
 use std::{net::SocketAddr, sync::Arc};
 
 use snafu::ResultExt as _;
-use tokio::{
-    io::{AsyncRead, AsyncWrite, AsyncWriteExt},
-    sync::Mutex,
-};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tunelo_base::HostAddress;
+use tunelo_filter::{AclFilter, FilterAction};
 use tunelo_protocol::socks::{
     Address,
     v5::{
@@ -22,19 +20,22 @@ use crate::{
 
 /// SOCKS5 CONNECT-only inbound handler.
 pub struct Handler<TransportStream> {
-    authentication_manager: Arc<Mutex<AuthenticationManager>>,
+    authentication_manager: Arc<AuthenticationManager>,
     transport: Arc<Transport<TransportStream>>,
+    destination_acl: AclFilter,
 }
 
 impl<TransportStream> Handler<TransportStream>
 where
     TransportStream: Unpin + AsyncRead + AsyncWrite,
 {
+    #[must_use]
     pub const fn new(
         transport: Arc<Transport<TransportStream>>,
-        authentication_manager: Arc<Mutex<AuthenticationManager>>,
+        authentication_manager: Arc<AuthenticationManager>,
+        destination_acl: AclFilter,
     ) -> Self {
-        Self { authentication_manager, transport }
+        Self { authentication_manager, transport, destination_acl }
     }
 
     /// Handles a SOCKS5 proxy connection (CONNECT only).
@@ -58,6 +59,21 @@ where
         match request.command {
             Command::TcpConnect => {
                 let remote_host: &HostAddress = request.destination_socket.as_ref();
+
+                if self.destination_acl.check_host_address(remote_host) == FilterAction::Deny {
+                    tracing::warn!(
+                        peer = %client_addr,
+                        host = %remote_host,
+                        reason = "destination_filter",
+                        "destination denied"
+                    );
+                    let reply = Reply::not_allowed(request.address_type());
+                    let _unused =
+                        stream.write(&reply.into_bytes()).await.context(error::WriteStreamSnafu)?;
+                    stream.flush().await.context(error::FlushStreamSnafu)?;
+                    stream.shutdown().await.context(error::ShutdownSnafu)?;
+                    return Err(Error::DestinationDenied { host: remote_host.clone() });
+                }
 
                 let (remote_socket, remote_addr) = match self.transport.connect(remote_host).await {
                     Ok((socket, addr)) => {
@@ -115,8 +131,7 @@ where
             .context(error::ParseHandshakeRequestSnafu)?;
         tracing::debug!("Received {req:?}");
 
-        let selected_method =
-            self.authentication_manager.lock().await.supported_method(&client_addr);
+        let selected_method = self.authentication_manager.supported_method(&client_addr);
         let supported_method = match selected_method {
             crate::authentication::AuthenticationMethod::NoAuthentication => {
                 Method::NoAuthentication
@@ -147,14 +162,11 @@ where
                     "Received authentication from user: {}",
                     String::from_utf8_lossy(&request.user_name)
                 );
-                let auth_passed = {
-                    let handler = self.authentication_manager.lock().await;
-                    let auth = Authentication::UsernamePassword {
-                        user_name: request.user_name.clone(),
-                        password: request.password.clone(),
-                    };
-                    handler.authenticate(auth)
-                };
+                let auth_passed =
+                    self.authentication_manager.authenticate(Authentication::UsernamePassword {
+                        user_name: request.user_name,
+                        password: request.password,
+                    });
 
                 if !auth_passed {
                     let reply = UserPasswordHandshakeReply::failure();

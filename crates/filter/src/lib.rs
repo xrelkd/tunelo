@@ -1,3 +1,4 @@
+mod acl;
 mod composer;
 mod simple;
 
@@ -5,7 +6,11 @@ use std::net::{IpAddr, SocketAddr};
 
 use tunelo_base::{HostAddress, ProxyEndpoint, Route};
 
-pub use self::{composer::ComposerFilter, simple::SimpleFilter};
+pub use self::{
+    acl::{AclFilter, AclMatcher, AclRule, IpCidr},
+    composer::ComposerFilter,
+    simple::SimpleFilter,
+};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub enum FilterMode {
