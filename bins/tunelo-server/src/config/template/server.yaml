@@ -4,6 +4,11 @@
 # User-compat path:            ~/.config/tunelo/tunelo-server.yaml
 #
 # Precedence: --config > $TUNELO_SERVER_CONFIG > /etc/tunelo/server.yaml > ~/.config/tunelo/tunelo-server.yaml
+#
+# Log overrides (CLI/env): --log-level / TUNELO_SERVER_LOG_LEVEL,
+#   --log-file / TUNELO_SERVER_LOG_FILE, --log-stdout / TUNELO_SERVER_LOG_STDOUT,
+#   --log-stderr / TUNELO_SERVER_LOG_STDERR, --log-journald / TUNELO_SERVER_LOG_JOURNALD
+#   (RUST_LOG still takes precedence over level)
 
 log:
   # tracing filter, e.g. "info", "debug", "tunelo_server=debug"

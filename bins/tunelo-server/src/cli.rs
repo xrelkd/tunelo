@@ -18,6 +18,31 @@ struct Cli {
     #[arg(long, short = 'c', global = true, env = "TUNELO_SERVER_CONFIG")]
     config: Option<PathBuf>,
 
+    /// Override log level/filter.
+    #[arg(
+        long,
+        global = true,
+        env = "TUNELO_SERVER_LOG_LEVEL",
+        help = "Override log level/filter (e.g. \"info\", \"debug\", \"tunelo_server=debug\")"
+    )]
+    log_level: Option<String>,
+
+    /// Override log file path (append mode)
+    #[arg(long, global = true, env = "TUNELO_SERVER_LOG_FILE")]
+    log_file: Option<PathBuf>,
+
+    /// Override journald log output (true/false)
+    #[arg(long, global = true, env = "TUNELO_SERVER_LOG_JOURNALD", action = clap::ArgAction::Set)]
+    log_journald: Option<bool>,
+
+    /// Override stdout log output (true/false)
+    #[arg(long, global = true, env = "TUNELO_SERVER_LOG_STDOUT", action = clap::ArgAction::Set)]
+    log_stdout: Option<bool>,
+
+    /// Override stderr log output (true/false)
+    #[arg(long, global = true, env = "TUNELO_SERVER_LOG_STDERR", action = clap::ArgAction::Set)]
+    log_stderr: Option<bool>,
+
     #[command(subcommand)]
     command: Option<Commands>,
 }
@@ -59,9 +84,29 @@ enum ConfigCommand {
     },
 }
 
+impl Cli {
+    fn apply_log_overrides(&self, cfg: &mut Config) {
+        if let Some(level) = &self.log_level {
+            cfg.log.level.clone_from(level);
+        }
+        if let Some(path) = &self.log_file {
+            cfg.log.file_path = Some(path.clone());
+        }
+        if let Some(v) = self.log_journald {
+            cfg.log.emit_journald = v;
+        }
+        if let Some(v) = self.log_stdout {
+            cfg.log.emit_stdout = v;
+        }
+        if let Some(v) = self.log_stderr {
+            cfg.log.emit_stderr = v;
+        }
+    }
+}
+
 pub fn run() -> Result<(), Error> {
-    let cli = Cli::parse();
-    let cmd = cli.command.unwrap_or_else(|| Commands::Serve { config: cli.config.clone() });
+    let mut cli = Cli::parse();
+    let cmd = cli.command.take().unwrap_or_else(|| Commands::Serve { config: cli.config.clone() });
     match cmd {
         Commands::Version => {
             std::io::stdout()
@@ -75,11 +120,12 @@ pub fn run() -> Result<(), Error> {
             clap_complete::generate(shell, &mut app, name, &mut std::io::stdout());
             Ok(())
         }
-        Commands::Config { command } => handle_config(command, cli.config.as_deref()),
+        Commands::Config { command } => handle_config(command, cli.config.as_deref(), &cli),
         Commands::Serve { config } => {
             let explicit = config.as_deref().or(cli.config.as_deref());
             let path = config::resolve_config_path(explicit);
-            let cfg = load_config_or_default(&path, explicit.is_some())?;
+            let mut cfg = load_config_or_default(&path, explicit.is_some())?;
+            cli.apply_log_overrides(&mut cfg);
             cfg.log.init();
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .thread_name("tunelo-server")
@@ -93,7 +139,7 @@ pub fn run() -> Result<(), Error> {
     }
 }
 
-fn handle_config(command: ConfigCommand, explicit: Option<&Path>) -> Result<(), Error> {
+fn handle_config(command: ConfigCommand, explicit: Option<&Path>, cli: &Cli) -> Result<(), Error> {
     let path = config::resolve_config_path(explicit);
     match command {
         ConfigCommand::Default => {
@@ -113,12 +159,14 @@ fn handle_config(command: ConfigCommand, explicit: Option<&Path>) -> Result<(), 
             }
         }
         ConfigCommand::Show => {
-            let cfg = load_config_or_default(&path, explicit.is_some())?;
+            let mut cfg = load_config_or_default(&path, explicit.is_some())?;
+            cli.apply_log_overrides(&mut cfg);
             let y = common_config::to_yaml(&cfg).map_err(|source| Error::Config { source })?;
             print!("{y}");
         }
         ConfigCommand::Check => {
-            let cfg = load_config(&path)?;
+            let mut cfg = load_config(&path)?;
+            cli.apply_log_overrides(&mut cfg);
             cfg.validate().map_err(|reason| Error::InvalidConfig { reason })?;
             println!("OK: {}", path.display());
         }
@@ -194,5 +242,35 @@ async fn wait_for_signal() {
     tokio::select! {
         _ = sigterm.recv() => tracing::info!("SIGTERM received, requesting graceful shutdown"),
         _ = sigint.recv() => tracing::info!("SIGINT received, requesting graceful shutdown"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn log_overrides_apply_to_config() {
+        let cli = Cli::try_parse_from([
+            "tunelo-server",
+            "--log-level",
+            "debug",
+            "--log-file",
+            "/tmp/tunelo.log",
+            "--log-journald=false",
+            "--log-stdout=true",
+            "--log-stderr=true",
+            "serve",
+        ])
+        .unwrap();
+
+        let mut cfg = Config::default();
+        cli.apply_log_overrides(&mut cfg);
+
+        assert_eq!(cfg.log.level, "debug");
+        assert_eq!(cfg.log.file_path.as_deref(), Some(Path::new("/tmp/tunelo.log")));
+        assert!(!cfg.log.emit_journald);
+        assert!(cfg.log.emit_stdout);
+        assert!(cfg.log.emit_stderr);
     }
 }
