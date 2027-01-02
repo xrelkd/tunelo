@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 use tunelo_base::ProxyEndpoint;
 use tunelo_server::config as domain;
@@ -32,9 +34,17 @@ impl UpstreamConfig {
         }
 
         let mut proxies = Vec::with_capacity(self.chain.len());
+        let mut seen = HashSet::new();
         for uri in &self.chain {
             let endpoint: ProxyEndpoint =
                 uri.parse().map_err(|e| format!("invalid upstream proxy URI `{uri}`: {e}"))?;
+            if !seen.insert(endpoint.clone()) {
+                return Err(format!(
+                    "duplicate upstream proxy endpoint `{endpoint}` in upstream.chain; repeated \
+                     proxy paths are not allowed, please remove the duplicate and reconfigure \
+                     upstream.chain"
+                ));
+            }
             proxies.push(endpoint);
         }
         Ok(domain::UpstreamConfig { proxies })

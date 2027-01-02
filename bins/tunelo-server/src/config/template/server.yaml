@@ -71,7 +71,7 @@ server:
 #
 # Configuration rules:
 #   - Omitting / not setting upstream = direct.
-#   - When upstream is set, chain must contain at least 1 proxy endpoint (otherwise config validation fails).
+#   - When upstream is set, chain must contain at least 1 proxy endpoint and must not contain duplicate endpoints (otherwise config validation fails).
 #   - chain lists proxy hops in order and supports ProxyEndpoint URIs (e.g., socks5://host:port, http://host:port).
 #
 # Example (enabling the upstream proxy chain):

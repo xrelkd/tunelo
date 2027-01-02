@@ -67,6 +67,27 @@ upstream:
 }
 
 #[test]
+fn rejects_duplicate_upstream_proxy_endpoint() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+upstream:
+  chain:
+    - "socks5://127.0.0.1:9001"
+    - "socks5://127.0.0.1:9002"
+    - "socks5://127.0.0.1:9001"
+    - "socks5://127.0.0.1:9003"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("duplicate upstream proxy endpoint"));
+    assert!(err.contains("please remove the duplicate and reconfigure upstream.chain"));
+}
+
+#[test]
 fn rejects_duplicate_listen() {
     let yaml = r#"
 server:
