@@ -51,10 +51,14 @@ where
     {
         let mut buf = BytesMut::with_capacity(INITIAL_BUF_SIZE);
         let msg = loop {
-            let _n = client_stream.read_buf(&mut buf).await.context(error::ReadBufSnafu)?;
+            let n = client_stream.read_buf(&mut buf).await.context(error::ReadBufSnafu)?;
             match proto_http::parse_request(&mut buf) {
                 Ok(Some(msg)) => break msg,
                 Ok(None) => {
+                    if n == 0 {
+                        Self::shutdown_with_status(client_stream, StatusCode::BAD_REQUEST).await?;
+                        return Err(Error::UnexpectedEof);
+                    }
                     if !buf.is_empty() && buf.capacity() < MAX_HEADER_BUF_SIZE {
                         let additional_size = std::cmp::min(
                             BUF_ADDITIONAL_SIZE,

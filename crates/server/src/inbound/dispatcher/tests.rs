@@ -112,3 +112,16 @@ async fn routes_http_to_http_handler_when_enabled() {
         .unwrap_err();
     assert!(matches!(err, inbound::Error::Http { .. }));
 }
+
+#[tokio::test]
+async fn http_incomplete_request_eof_returns_http_error() {
+    let handler = test_handler(&[InboundProtocol::Http]);
+    let (mut client, server) = tokio::io::duplex(64);
+    client.write_all(b"G").await.unwrap();
+    drop(client);
+    let err = handler
+        .handle(server, SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 1))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, inbound::Error::Http { .. }));
+}

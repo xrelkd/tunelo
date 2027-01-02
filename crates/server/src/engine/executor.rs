@@ -203,32 +203,9 @@ fn spawn_listeners(
     shutdown_token: &CancellationToken,
     tasks: &mut JoinSet<()>,
 ) -> Result<Vec<Arc<inbound::Handler<TcpStream>>>, EngineError> {
-    let resolver = Arc::new(
-        HickoryResolver::from_system_conf()
-            .or_else(|e| {
-                tracing::warn!("system resolver init failed, fallback default: {e}");
-                HickoryResolver::new_default()
-            })
-            .map_err(|source| EngineError::Resolver { source })?,
-    );
-
-    let mut filter = SimpleFilter::deny_list();
-    for l in &config.listeners {
-        filter.add_socket(l.listen);
-    }
-    let filter = Arc::new(filter);
-
-    let transport = if let Some(upstream) = &config.upstream {
-        let route = Route::try_new(upstream.proxies.clone())
-            .map_err(|source| EngineError::InvalidUpstreamRoute { source })?;
-        Arc::new(
-            Transport::proxy(resolver, filter, &route)
-                .map_err(|source| EngineError::Transport { source })?,
-        )
-    } else {
-        Arc::new(Transport::direct(resolver, filter))
-    };
-
+    let resolver = build_resolver()?;
+    let filter = build_filter(&config.listeners);
+    let transport = build_transport(config, resolver, filter)?;
     let auth = Arc::new(Mutex::new(AuthenticationManager::new()));
     let mut handlers = Vec::new();
 
@@ -247,6 +224,40 @@ fn spawn_listeners(
     }
 
     Ok(handlers)
+}
+
+fn build_resolver() -> Result<Arc<HickoryResolver>, EngineError> {
+    let resolver = HickoryResolver::from_system_conf()
+        .or_else(|e| {
+            tracing::warn!("system resolver init failed, fallback default: {e}");
+            HickoryResolver::new_default()
+        })
+        .map_err(|source| EngineError::Resolver { source })?;
+    Ok(Arc::new(resolver))
+}
+
+fn build_filter(listeners: &[domain::ListenerConfig]) -> Arc<SimpleFilter> {
+    let mut filter = SimpleFilter::deny_list();
+    for l in listeners {
+        filter.add_socket(l.listen);
+    }
+    Arc::new(filter)
+}
+
+fn build_transport(
+    config: &domain::ServerConfig,
+    resolver: Arc<HickoryResolver>,
+    filter: Arc<SimpleFilter>,
+) -> Result<Arc<Transport<TcpStream>>, EngineError> {
+    if let Some(upstream) = &config.upstream {
+        let route = Route::try_new(upstream.proxies.clone())
+            .map_err(|source| EngineError::InvalidUpstreamRoute { source })?;
+        let transport = Transport::proxy(resolver, filter, &route)
+            .map_err(|source| EngineError::Transport { source })?;
+        Ok(Arc::new(transport))
+    } else {
+        Ok(Arc::new(Transport::direct(resolver, filter)))
+    }
 }
 
 fn spawn_acceptor_task<A>(

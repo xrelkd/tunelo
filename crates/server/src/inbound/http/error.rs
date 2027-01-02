@@ -17,6 +17,9 @@ pub enum Error {
     #[snafu(display("HTTP request is too large"))]
     RequestTooLarge,
 
+    #[snafu(display("Unexpected EOF while reading HTTP request"))]
+    UnexpectedEof,
+
     #[snafu(display("Error occurred while relaying stream, error: {}", source))]
     RelayStream { source: transport::Error },
 
