@@ -20,21 +20,15 @@ use crate::{
         error::EngineError,
         event::{Event, ListenerId},
     },
-    inbound::{http, socks},
+    inbound,
 };
-
-#[derive(Clone)]
-enum ListenerHandler {
-    Http(Arc<http::Handler<TcpStream, TcpStream>>),
-    Socks(Arc<socks::Handler<TcpStream, TcpStream>>),
-}
 
 pub struct Executor {
     event_tx: mpsc::UnboundedSender<Event>,
     event_rx: mpsc::UnboundedReceiver<Event>,
     shutdown_token: CancellationToken,
     tasks: JoinSet<()>,
-    handlers: Vec<ListenerHandler>,
+    handlers: Vec<Arc<inbound::Handler<TcpStream>>>,
     active_connections: usize,
     active_listeners: usize,
     shutting_down: bool,
@@ -197,14 +191,7 @@ impl Executor {
         self.active_connections += 1;
         let tx = self.event_tx.clone();
         let _abort = self.tasks.spawn(async move {
-            let error = match handler {
-                ListenerHandler::Http(service) => {
-                    service.handle(stream, peer).await.err().map(|e| e.to_string())
-                }
-                ListenerHandler::Socks(service) => {
-                    service.handle(stream, peer).await.err().map(|e| e.to_string())
-                }
-            };
+            let error = handler.handle(stream, peer).await.err().map(|e| e.to_string());
             drop(tx.send(Event::ConnectionFinished { listener, peer, error }));
         });
     }
@@ -215,7 +202,7 @@ fn spawn_listeners(
     event_tx: &mpsc::UnboundedSender<Event>,
     shutdown_token: &CancellationToken,
     tasks: &mut JoinSet<()>,
-) -> Result<Vec<ListenerHandler>, EngineError> {
+) -> Result<Vec<Arc<inbound::Handler<TcpStream>>>, EngineError> {
     let resolver = Arc::new(
         HickoryResolver::from_system_conf()
             .or_else(|e| {
@@ -227,10 +214,7 @@ fn spawn_listeners(
 
     let mut filter = SimpleFilter::deny_list();
     for l in &config.listeners {
-        match l {
-            domain::ListenerConfig::Socks(s) => filter.add_socket(s.listen),
-            domain::ListenerConfig::Http(h) => filter.add_socket(h.listen),
-        }
+        filter.add_socket(l.listen);
     }
     let filter = Arc::new(filter);
 
@@ -250,31 +234,16 @@ fn spawn_listeners(
 
     for (idx, listener) in config.listeners.iter().cloned().enumerate() {
         let id = ListenerId(idx);
-        match listener {
-            domain::ListenerConfig::Socks(s) => {
-                let supported_versions: std::collections::HashSet<_> =
-                    s.supported_versions.into_iter().collect();
-                let service = Arc::new(socks::Handler::<TcpStream, TcpStream>::new(
-                    &supported_versions,
-                    transport.clone(),
-                    auth.clone(),
-                ));
-                let acceptor = TcpAcceptor::bind(s.listen)
-                    .map_err(|source| EngineError::Bind { addr: s.listen, source })?;
-                handlers.push(ListenerHandler::Socks(service));
-                spawn_acceptor_task(id, acceptor, event_tx.clone(), shutdown_token.clone(), tasks);
-            }
-            domain::ListenerConfig::Http(h) => {
-                let service = Arc::new(http::Handler::<TcpStream, TcpStream>::new(
-                    transport.clone(),
-                    auth.clone(),
-                ));
-                let acceptor = TcpAcceptor::bind(h.listen)
-                    .map_err(|source| EngineError::Bind { addr: h.listen, source })?;
-                handlers.push(ListenerHandler::Http(service));
-                spawn_acceptor_task(id, acceptor, event_tx.clone(), shutdown_token.clone(), tasks);
-            }
-        }
+        let service = Arc::new(inbound::Handler::new(
+            listener.name.clone(),
+            &listener.protocols,
+            transport.clone(),
+            auth.clone(),
+        ));
+        let acceptor = TcpAcceptor::bind(listener.listen)
+            .map_err(|source| EngineError::Bind { addr: listener.listen, source })?;
+        handlers.push(service);
+        spawn_acceptor_task(id, acceptor, event_tx.clone(), shutdown_token.clone(), tasks);
     }
 
     Ok(handlers)
@@ -334,11 +303,13 @@ fn spawn_maintenance_tick(
     tasks: &mut JoinSet<()>,
 ) {
     let _abort = tasks.spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_secs(1));
+        let mut tick = tokio::time::interval(Duration::from_secs(1));
         loop {
             tokio::select! {
-                () = shutdown_token.cancelled() => break,
-                _ = interval.tick() => {
+                () = shutdown_token.cancelled() => {
+                    break;
+                }
+                _ = tick.tick() => {
                     if event_tx.send(Event::MaintenanceTick).is_err() {
                         break;
                     }

@@ -13,14 +13,16 @@ use crate::{
 };
 
 /// SOCKS inbound handler (CONNECT-only).
-pub struct Handler<ClientStream, TransportStream> {
-    service_v4: Option<v4::Handler<ClientStream, TransportStream>>,
-    service_v5: Option<v5::Handler<ClientStream, TransportStream>>,
+///
+/// This remains as a SOCKS-only dispatcher; the unified multi-protocol
+/// dispatcher lives in [`crate::inbound::dispatcher::Handler`].
+pub struct Handler<TransportStream> {
+    service_v4: Option<v4::Handler<TransportStream>>,
+    service_v5: Option<v5::Handler<TransportStream>>,
 }
 
-impl<ClientStream, TransportStream> Handler<ClientStream, TransportStream>
+impl<TransportStream> Handler<TransportStream>
 where
-    ClientStream: Unpin + AsyncRead + AsyncWrite,
     TransportStream: Unpin + AsyncRead + AsyncWrite,
 {
     #[must_use]
@@ -51,15 +53,14 @@ where
     /// # Errors
     /// Returns an error if the SOCKS version is unsupported or if the handler
     /// fails.
-    #[expect(
-        clippy::future_not_send,
-        reason = "Handler is designed for single-threaded execution; stream is not Send"
-    )]
-    pub async fn handle(
+    pub async fn handle<ClientStream>(
         &self,
         mut stream: ClientStream,
         peer_addr: SocketAddr,
-    ) -> Result<(), Error> {
+    ) -> Result<(), Error>
+    where
+        ClientStream: Unpin + AsyncRead + AsyncWrite,
+    {
         match stream.read_u8().await {
             Ok(0x04) => match self.service_v4 {
                 Some(ref service) => service.handle(stream, peer_addr).await,

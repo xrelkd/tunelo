@@ -1,10 +1,9 @@
 use std::{
-    marker::PhantomData,
     net::{Ipv4Addr, SocketAddr, SocketAddrV4},
     sync::Arc,
 };
 
-use snafu::ResultExt;
+use snafu::ResultExt as _;
 use tokio::{
     io::{AsyncRead, AsyncWrite, AsyncWriteExt},
     sync::Mutex,
@@ -19,37 +18,34 @@ use crate::{
 };
 
 /// SOCKS4/4a CONNECT-only inbound handler.
-pub struct Handler<ClientStream, TransportStream> {
+pub struct Handler<TransportStream> {
     transport: Arc<Transport<TransportStream>>,
     _authentication_manager: Arc<Mutex<AuthenticationManager>>,
-    _phantom: PhantomData<ClientStream>,
 }
 
-impl<ClientStream, TransportStream> Handler<ClientStream, TransportStream>
+impl<TransportStream> Handler<TransportStream>
 where
-    ClientStream: Unpin + AsyncRead + AsyncWrite,
     TransportStream: Unpin + AsyncRead + AsyncWrite,
 {
     pub const fn new(
         transport: Arc<Transport<TransportStream>>,
         authentication_manager: Arc<Mutex<AuthenticationManager>>,
     ) -> Self {
-        Self { transport, _authentication_manager: authentication_manager, _phantom: PhantomData }
+        Self { transport, _authentication_manager: authentication_manager }
     }
 
     /// Handles a SOCKS4 connection request.
     ///
     /// # Errors
     /// Returns an error if request parsing or upstream connect/relay fails.
-    #[expect(
-        clippy::future_not_send,
-        reason = "Handler is designed for single-threaded execution; stream is not Send"
-    )]
-    pub async fn handle(
+    pub async fn handle<ClientStream>(
         &self,
         mut stream: ClientStream,
         peer_addr: SocketAddr,
-    ) -> Result<(), Error> {
+    ) -> Result<(), Error>
+    where
+        ClientStream: Unpin + AsyncRead + AsyncWrite,
+    {
         tracing::info!("Receive request from {peer_addr}");
 
         let request =

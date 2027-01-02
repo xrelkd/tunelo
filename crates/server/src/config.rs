@@ -1,7 +1,7 @@
 use std::{net::SocketAddr, time::Duration};
 
+pub use tunelo_base::InboundProtocol;
 use tunelo_base::ProxyEndpoint;
-use tunelo_protocol::socks::SocksVersion;
 
 /// Runtime configuration for the server engine (no serde).
 #[derive(Clone, Debug)]
@@ -22,22 +22,24 @@ impl Default for ShutdownConfig {
 }
 
 #[derive(Clone, Debug)]
-pub enum ListenerConfig {
-    Socks(SocksListenerConfig),
-    Http(HttpListenerConfig),
-}
-
-#[derive(Clone, Debug)]
-pub struct SocksListenerConfig {
+pub struct ListenerConfig {
     pub name: String,
     pub listen: SocketAddr,
-    pub supported_versions: Vec<SocksVersion>,
+    pub protocols: Vec<InboundProtocol>,
 }
 
-#[derive(Clone, Debug)]
-pub struct HttpListenerConfig {
-    pub name: String,
-    pub listen: SocketAddr,
+impl ListenerConfig {
+    #[must_use]
+    pub fn supports_socks4a(&self) -> bool { self.protocols.contains(&InboundProtocol::Socks4a) }
+
+    #[must_use]
+    pub fn supports_socks5(&self) -> bool { self.protocols.contains(&InboundProtocol::Socks5) }
+
+    #[must_use]
+    pub fn supports_http(&self) -> bool { self.protocols.contains(&InboundProtocol::Http) }
+
+    #[must_use]
+    pub fn has_socks(&self) -> bool { self.supports_socks4a() || self.supports_socks5() }
 }
 
 /// Upstream proxy chain configuration.
