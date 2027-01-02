@@ -39,6 +39,7 @@
   - SOCKS listener (`socks4a`, `socks5`; CONNECT command)
   - HTTP proxy listener
   - Mixed listener (`socks4a`/`socks5`/`http` on the same port)
+  - Inbound proxy authentication (per-listener): SOCKS5 username/password and HTTP `Proxy-Authorization: Basic` (`407` on missing/invalid credentials)
   - Optional upstream proxy chain (e.g. `socks5://...`, `http://...`)
   - ACL: client access control (source IP/CIDR) and destination filtering (domain/IP/CIDR/port/socket rules)
   - Connection limiter: global / per-listener max connections, connect/idle timeouts
@@ -374,6 +375,29 @@ server:
     #   listen: "127.0.0.1:7001"
     #   protocols: ["socks4a", "socks5", "http"]
 
+# auth (optional, proxy authentication)
+#
+# Configure shared credentials here and enable auth per listener.
+# When auth is omitted, no authentication is required (default).
+#
+# auth:
+#   users:
+#     - username: alice
+#       password_env: TUNELO_AUTH_ALICE_PASSWORD
+#     # - username: bob
+#     #   password: "plain-text-password"   # supported, but prefer password_env
+#
+# To require auth on a listener:
+#   server:
+#     listeners:
+#       - name: mixed-main
+#         kind: mixed
+#         listen: "127.0.0.1:7890"
+#         protocols: ["socks4a", "socks5", "http"]
+#         auth:
+#           mode: required
+#           realm: Tunelo
+#
 # upstream (optional, upstream proxy chain)
 #
 # Default (when upstream is not set):
