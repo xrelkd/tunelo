@@ -2,10 +2,9 @@ use std::{net::SocketAddr, time::Duration};
 
 use tokio::task::JoinHandle;
 use tunelo_base::ProxyEndpoint;
-use tunelo_protocol::socks::SocksVersion;
 use tunelo_server::{
     config::{
-        HttpListenerConfig, ListenerConfig, ServerConfig, ShutdownConfig, SocksListenerConfig,
+        InboundProtocol, LimitsConfig, ListenerConfig, ServerConfig, ShutdownConfig, TimeoutsConfig,
     },
     engine::ServerBuilder,
 };
@@ -83,19 +82,29 @@ impl RunningProxyServer {
 
 #[must_use]
 pub fn socks5_listener(name: &str, port: u16) -> ListenerConfig {
-    ListenerConfig::Socks(SocksListenerConfig {
+    ListenerConfig {
         name: name.to_owned(),
         listen: SocketAddr::from(([127, 0, 0, 1], port)),
-        supported_versions: vec![SocksVersion::V5],
-    })
+        protocols: vec![InboundProtocol::Socks5],
+    }
 }
 
 #[must_use]
 pub fn http_listener(name: &str, port: u16) -> ListenerConfig {
-    ListenerConfig::Http(HttpListenerConfig {
+    ListenerConfig {
         name: name.to_owned(),
         listen: SocketAddr::from(([127, 0, 0, 1], port)),
-    })
+        protocols: vec![InboundProtocol::Http],
+    }
+}
+
+#[must_use]
+pub fn mixed_listener(name: &str, port: u16) -> ListenerConfig {
+    ListenerConfig {
+        name: name.to_owned(),
+        listen: SocketAddr::from(([127, 0, 0, 1], port)),
+        protocols: vec![InboundProtocol::Socks4a, InboundProtocol::Socks5, InboundProtocol::Http],
+    }
 }
 
 #[must_use]
@@ -104,6 +113,8 @@ pub fn direct_server_config(listener: ListenerConfig) -> ServerConfig {
         shutdown: ShutdownConfig { drain_timeout: Duration::from_secs(2) },
         listeners: vec![listener],
         upstream: None,
+        limits: LimitsConfig::default(),
+        timeouts: TimeoutsConfig::default(),
     }
 }
 

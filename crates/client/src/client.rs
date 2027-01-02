@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{future::Future, time::Duration};
 
 use tokio::net::TcpStream;
 use tunelo_base::HostAddress;
@@ -68,13 +68,9 @@ impl ProxyClient {
         &self,
         target: HostAddress,
     ) -> Result<ProxiedStream<TcpStream>, Error> {
-        let fut = connector::connect_tcp(&self.route, &target);
-        let stream = match self.connect_timeout {
-            Some(timeout) => {
-                tokio::time::timeout(timeout, fut).await.map_err(|_| Error::Timeout)??
-            }
-            None => fut.await?,
-        };
+        let stream =
+            with_timeout(self.connect_timeout, connector::connect_tcp(&self.route, &target))
+                .await?;
         Ok(ProxiedStream { inner: stream })
     }
 
@@ -96,12 +92,16 @@ impl ProxyClient {
     ///
     /// Returns an error if the route is empty, unreachable, or times out.
     pub async fn probe_liveness(&self) -> Result<(), Error> {
-        let fut = connector::probe(&self.route);
-        match self.connect_timeout {
-            Some(timeout) => {
-                tokio::time::timeout(timeout, fut).await.map_err(|_| Error::Timeout)?
-            }
-            None => fut.await,
-        }
+        with_timeout(self.connect_timeout, connector::probe(&self.route)).await
+    }
+}
+
+async fn with_timeout<T, F>(timeout: Option<Duration>, fut: F) -> Result<T, Error>
+where
+    F: Future<Output = Result<T, Error>>,
+{
+    match timeout {
+        Some(timeout) => tokio::time::timeout(timeout, fut).await.map_err(|_| Error::Timeout)?,
+        None => fut.await,
     }
 }

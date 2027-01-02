@@ -1,6 +1,6 @@
 use std::{net::SocketAddr, sync::Arc};
 
-use snafu::ResultExt;
+use snafu::ResultExt as _;
 use tokio::{
     io::{AsyncRead, AsyncWrite, AsyncWriteExt},
     sync::Mutex,
@@ -21,22 +21,20 @@ use crate::{
 };
 
 /// SOCKS5 CONNECT-only inbound handler.
-pub struct Handler<ClientStream, TransportStream> {
+pub struct Handler<TransportStream> {
     authentication_manager: Arc<Mutex<AuthenticationManager>>,
     transport: Arc<Transport<TransportStream>>,
-    _phantom: std::marker::PhantomData<fn(ClientStream)>,
 }
 
-impl<ClientStream, TransportStream> Handler<ClientStream, TransportStream>
+impl<TransportStream> Handler<TransportStream>
 where
-    ClientStream: Unpin + AsyncRead + AsyncWrite,
     TransportStream: Unpin + AsyncRead + AsyncWrite,
 {
     pub const fn new(
         transport: Arc<Transport<TransportStream>>,
         authentication_manager: Arc<Mutex<AuthenticationManager>>,
     ) -> Self {
-        Self { authentication_manager, transport, _phantom: std::marker::PhantomData }
+        Self { authentication_manager, transport }
     }
 
     /// Handles a SOCKS5 proxy connection (CONNECT only).
@@ -45,11 +43,14 @@ where
     ///
     /// Returns an error when handshake/request parsing, auth, connect, or relay
     /// fails.
-    pub async fn handle(
+    pub async fn handle<ClientStream>(
         &self,
         mut stream: ClientStream,
         client_addr: SocketAddr,
-    ) -> Result<(), Error> {
+    ) -> Result<(), Error>
+    where
+        ClientStream: Unpin + AsyncRead + AsyncWrite,
+    {
         self.handshake(&mut stream, client_addr).await?;
 
         let request = Request::from_reader(&mut stream).await.context(error::ParseRequestSnafu)?;
@@ -101,11 +102,14 @@ where
         }
     }
 
-    async fn handshake(
+    async fn handshake<ClientStream>(
         &self,
         client: &mut ClientStream,
         client_addr: SocketAddr,
-    ) -> Result<(), Error> {
+    ) -> Result<(), Error>
+    where
+        ClientStream: Unpin + AsyncRead + AsyncWrite,
+    {
         let req = HandshakeRequest::from_payload_reader(client)
             .await
             .context(error::ParseHandshakeRequestSnafu)?;

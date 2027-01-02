@@ -2,7 +2,7 @@ use std::{net::SocketAddr, sync::Arc};
 
 use bytes::BytesMut;
 use http::{Method, StatusCode};
-use snafu::ResultExt;
+use snafu::ResultExt as _;
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     sync::Mutex,
@@ -20,26 +20,20 @@ const BUF_ADDITIONAL_SIZE: usize = 128;
 const MAX_HEADER_BUF_SIZE: usize = 10240;
 
 /// HTTP proxy inbound handler (session orchestration).
-pub struct Handler<ClientStream, TransportStream> {
+pub struct Handler<TransportStream> {
     transport: Arc<Transport<TransportStream>>,
     _authentication_manager: Arc<Mutex<AuthenticationManager>>,
-    _client: std::marker::PhantomData<fn(ClientStream)>,
 }
 
-impl<ClientStream, TransportStream> Handler<ClientStream, TransportStream>
+impl<TransportStream> Handler<TransportStream>
 where
-    ClientStream: Unpin + AsyncRead + AsyncWrite,
     TransportStream: Unpin + AsyncRead + AsyncWrite,
 {
     pub const fn new(
         transport: Arc<Transport<TransportStream>>,
         authentication_manager: Arc<Mutex<AuthenticationManager>>,
     ) -> Self {
-        Self {
-            transport,
-            _authentication_manager: authentication_manager,
-            _client: std::marker::PhantomData,
-        }
+        Self { transport, _authentication_manager: authentication_manager }
     }
 
     /// Handles an inbound HTTP proxy connection.
@@ -47,17 +41,24 @@ where
     /// # Errors
     ///
     /// Returns an error when request parsing, upstream connect, or relay fails.
-    pub async fn handle(
+    pub async fn handle<ClientStream>(
         &self,
         mut client_stream: ClientStream,
         _client_addr: SocketAddr,
-    ) -> Result<(), Error> {
+    ) -> Result<(), Error>
+    where
+        ClientStream: Unpin + AsyncRead + AsyncWrite,
+    {
         let mut buf = BytesMut::with_capacity(INITIAL_BUF_SIZE);
         let msg = loop {
-            let _n = client_stream.read_buf(&mut buf).await.context(error::ReadBufSnafu)?;
+            let n = client_stream.read_buf(&mut buf).await.context(error::ReadBufSnafu)?;
             match proto_http::parse_request(&mut buf) {
                 Ok(Some(msg)) => break msg,
                 Ok(None) => {
+                    if n == 0 {
+                        Self::shutdown_with_status(client_stream, StatusCode::BAD_REQUEST).await?;
+                        return Err(Error::UnexpectedEof);
+                    }
                     if !buf.is_empty() && buf.capacity() < MAX_HEADER_BUF_SIZE {
                         let additional_size = std::cmp::min(
                             BUF_ADDITIONAL_SIZE,
@@ -117,10 +118,13 @@ where
     }
 
     #[inline]
-    async fn shutdown_with_status(
+    async fn shutdown_with_status<ClientStream>(
         mut stream: ClientStream,
         status_code: StatusCode,
-    ) -> Result<(), Error> {
+    ) -> Result<(), Error>
+    where
+        ClientStream: Unpin + AsyncRead + AsyncWrite,
+    {
         let _unused = stream
             .write(proto_http::status_line(status_code).as_bytes())
             .await

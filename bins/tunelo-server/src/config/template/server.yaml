@@ -27,6 +27,18 @@ server:
     # Graceful drain timeout for in-flight connections.
     drain_timeout_ms: 30000
 
+  limits:
+    # Maximum number of active proxied connections (global).
+    max_connections: 1024
+    # Optional per-listener active-connection cap. Omit for no per-listener cap.
+    # max_connections_per_listener: 512
+
+  timeouts:
+    # Max time to establish an outbound (direct or upstream-proxy) connection.
+    connect_timeout_ms: 10000
+    # Close a relayed tunnel when no data flows in either direction for this long.
+    idle_timeout_ms: 300000
+
   listeners:
     - name: socks-main
       kind: socks
@@ -38,6 +50,25 @@ server:
     - name: http-main
       kind: http
       listen: "127.0.0.1:3128"
+
+    # Mixed listener example (same port supports SOCKS4a/SOCKS5/HTTP proxy):
+    # - name: mixed-main
+    #   kind: mixed
+    #   listen: "127.0.0.1:7890"
+    #   protocols: ["socks4a", "socks5", "http"]
+    #
+    # You can open multiple listeners on different ports:
+    # - name: socks-alt
+    #   kind: socks
+    #   listen: "127.0.0.1:1081"
+    #   protocols: ["socks5"]
+    # - name: http-alt
+    #   kind: http
+    #   listen: "127.0.0.1:3129"
+    # - name: mixed-alt
+    #   kind: mixed
+    #   listen: "127.0.0.1:7001"
+    #   protocols: ["socks4a", "socks5", "http"]
 
 # upstream (optional, upstream proxy chain)
 #
@@ -52,7 +83,7 @@ server:
 #
 # Configuration rules:
 #   - Omitting / not setting upstream = direct.
-#   - When upstream is set, chain must contain at least 1 proxy endpoint (otherwise config validation fails).
+#   - When upstream is set, chain must contain at least 1 proxy endpoint and must not contain duplicate endpoints (otherwise config validation fails).
 #   - chain lists proxy hops in order and supports ProxyEndpoint URIs (e.g., socks5://host:port, http://host:port).
 #
 # Example (enabling the upstream proxy chain):
@@ -60,4 +91,3 @@ server:
 #   chain:
 #     - "socks5://127.0.0.1:9001"
 #     - "http://127.0.0.1:9002"
-

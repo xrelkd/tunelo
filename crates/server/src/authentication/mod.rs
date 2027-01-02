@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use std::{collections::HashMap, net::SocketAddr};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
