@@ -1,3 +1,7 @@
+#[cfg(test)]
+mod tests;
+
+use base64::Engine as _;
 use bytes::BytesMut;
 use snafu::ResultExt;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -23,6 +27,8 @@ where
         &mut self,
         target_host: &HostAddress,
         user_agent: Option<&str>,
+        username: Option<&str>,
+        password: Option<&str>,
     ) -> Result<(), HandshakeError> {
         let request = {
             use std::fmt::Write;
@@ -33,6 +39,12 @@ where
 
             if let Some(ua) = user_agent {
                 write!(req, "User-Agent: {ua}\r\n").context(error::BuildHttpRequestSnafu)?;
+            }
+
+            if let (Some(username), Some(password)) = (username, password) {
+                let auth = basic_auth(username, password);
+                write!(req, "Proxy-Authorization: Basic {auth}\r\n")
+                    .context(error::BuildHttpRequestSnafu)?;
             }
 
             write!(req, "\r\n").context(error::BuildHttpRequestSnafu)?;
@@ -63,6 +75,11 @@ where
             status_code => Err(HandshakeError::HttpConnectRejected { status_code }),
         }
     }
+}
+
+#[inline]
+fn basic_auth(username: &str, password: &str) -> String {
+    base64::engine::general_purpose::STANDARD.encode(format!("{username}:{password}"))
 }
 
 struct ParsedMessage {

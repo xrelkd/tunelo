@@ -60,6 +60,7 @@ serde_yaml = "0.9"
 hickory-resolver = { version = "0.26", features = ["system-config", "tokio"] }
 rustls-pki-types = "1"
 
+base64        = "0.23"
 byteorder     = "1"
 bytes         = "1"
 clap          = { version = "4", features = ["derive", "env"] }
