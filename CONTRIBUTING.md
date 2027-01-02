@@ -202,22 +202,22 @@ fix: fix endpoint parsing in crates/base and tunelo-server
 
 #### Common Scopes
 
-| Scope                | Description                         |
-| -------------------- | ----------------------------------- |
-| `bins/tunelo-server`      | Server binary                        |
-| `bins/tunelo-checker`     | Checker binary                         |
-| `crates/base`        | Shared base types                   |
-| `crates/checker`     | Checker library                     |
-| `crates/cli-common`  | Shared CLI/config/logging helpers   |
-| `crates/client`      | Client library                      |
-| `crates/filter`      | Host filtering                      |
-| `crates/protocol`    | SOCKS/HTTP protocol implementation  |
-| `crates/server`      | Server engine/library               |
-| `crates/transport`   | Transport/connector/resolver/relay  |
-| `tests`              | Integration tests                   |
-| `actions`            | GitHub Actions workflows            |
-| `nix`                | Nix flake / Nix packaging           |
-| `devshell`           | Nix dev shell                       |
+| Scope                 | Description                        |
+| --------------------- | ---------------------------------- |
+| `bins/tunelo-server`  | Server binary                      |
+| `bins/tunelo-checker` | Checker binary                     |
+| `crates/base`         | Shared base types                  |
+| `crates/checker`      | Checker library                    |
+| `crates/cli-common`   | Shared CLI/config/logging helpers  |
+| `crates/client`       | Client library                     |
+| `crates/filter`       | Host filtering                     |
+| `crates/protocol`     | SOCKS/HTTP protocol implementation |
+| `crates/server`       | Server engine/library              |
+| `crates/transport`    | Transport/connector/resolver/relay |
+| `tests`               | Integration tests                  |
+| `actions`             | GitHub Actions workflows           |
+| `nix`                 | Nix flake / Nix packaging          |
+| `devshell`            | Nix dev shell                      |
 
 #### Scope-less Commits
 

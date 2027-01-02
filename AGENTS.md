@@ -60,19 +60,19 @@ cargo nextest run
 
 ## Project Structure
 
-| Component            | Type | Description                                                       |
-| -------------------- | ---- | ----------------------------------------------------------------- |
-| `bins/tunelo-server`      | Bin  | Proxy server daemon                             |
-| `bins/tunelo-checker`     | Bin  | Proxy checking CLI                                                |
-| `crates/base`        | Lib  | Shared address/endpoint/route types                               |
-| `crates/checker`     | Lib  | Probe execution and reporting                                     |
-| `crates/cli-common`  | Lib  | Shared CLI/config/logging helpers                                 |
-| `crates/client`      | Lib  | Client-side connection helpers                                    |
-| `crates/filter`      | Lib  | Host filtering rules                                              |
-| `crates/protocol`    | Lib  | SOCKS/HTTP protocol implementation                               |
-| `crates/server`      | Lib  | Server engine, inbound wiring, auth/config domain types           |
-| `crates/transport`   | Lib  | Transport connectors, resolver, relay                             |
-| `tests`              | Test | Integration tests                                                 |
+| Component             | Type | Description                                             |
+| --------------------- | ---- | ------------------------------------------------------- |
+| `bins/tunelo-server`  | Bin  | Proxy server daemon                                     |
+| `bins/tunelo-checker` | Bin  | Proxy checking CLI                                      |
+| `crates/base`         | Lib  | Shared address/endpoint/route types                     |
+| `crates/checker`      | Lib  | Probe execution and reporting                           |
+| `crates/cli-common`   | Lib  | Shared CLI/config/logging helpers                       |
+| `crates/client`       | Lib  | Client-side connection helpers                          |
+| `crates/filter`       | Lib  | Host filtering rules                                    |
+| `crates/protocol`     | Lib  | SOCKS/HTTP protocol implementation                      |
+| `crates/server`       | Lib  | Server engine, inbound wiring, auth/config domain types |
+| `crates/transport`    | Lib  | Transport connectors, resolver, relay                   |
+| `tests`               | Test | Integration tests                                       |
 
 ## Branch & Commit Convention
 
