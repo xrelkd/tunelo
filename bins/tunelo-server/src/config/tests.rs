@@ -212,3 +212,61 @@ server:
     let err = serde_yaml::from_str::<Config>(yaml).unwrap_err().to_string();
     assert!(err.contains("unknown variant") || err.contains("http"));
 }
+
+#[test]
+fn default_limits_and_timeouts_are_applied() {
+    let cfg = Config::default();
+    let domain = cfg.try_into_domain().expect("default config should be valid");
+    assert_eq!(domain.limits.max_connections, 1024);
+    assert_eq!(domain.limits.max_connections_per_listener, None);
+    assert_eq!(domain.timeouts.connect, std::time::Duration::from_secs(10));
+    assert_eq!(domain.timeouts.idle, std::time::Duration::from_secs(300));
+}
+
+#[test]
+fn rejects_zero_max_connections() {
+    let yaml = r#"
+server:
+  limits:
+    max_connections: 0
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("max_connections"));
+}
+
+#[test]
+fn rejects_zero_connect_timeout() {
+    let yaml = r#"
+server:
+  timeouts:
+    connect_timeout_ms: 0
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("connect_timeout_ms"));
+}
+
+#[test]
+fn rejects_zero_idle_timeout() {
+    let yaml = r#"
+server:
+  timeouts:
+    idle_timeout_ms: 0
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("idle_timeout_ms"));
+}

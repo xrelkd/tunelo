@@ -27,6 +27,18 @@ server:
     # Graceful drain timeout for in-flight connections.
     drain_timeout_ms: 30000
 
+  limits:
+    # Maximum number of active proxied connections (global).
+    max_connections: 1024
+    # Optional per-listener active-connection cap. Omit for no per-listener cap.
+    # max_connections_per_listener: 512
+
+  timeouts:
+    # Max time to establish an outbound (direct or upstream-proxy) connection.
+    connect_timeout_ms: 10000
+    # Close a relayed tunnel when no data flows in either direction for this long.
+    idle_timeout_ms: 300000
+
   listeners:
     - name: socks-main
       kind: socks

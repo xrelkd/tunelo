@@ -1,6 +1,8 @@
+mod limits;
 mod listener;
 mod server;
 mod shutdown;
+mod timeouts;
 mod upstream;
 
 #[cfg(test)]
@@ -62,6 +64,8 @@ impl Config {
         if self.server.shutdown.drain_timeout_ms == 0 {
             return Err("server.shutdown.drain_timeout_ms must be > 0".to_owned());
         }
+        let _: domain::LimitsConfig = self.server.limits.clone().try_into_domain()?;
+        let _: domain::TimeoutsConfig = self.server.timeouts.clone().try_into_domain()?;
         Ok(())
     }
 
@@ -72,6 +76,8 @@ impl Config {
             shutdown: self.server.shutdown.into(),
             listeners: self.server.listeners.into_iter().map(Into::into).collect(),
             upstream,
+            limits: self.server.limits.try_into_domain()?,
+            timeouts: self.server.timeouts.try_into_domain()?,
         })
     }
 }
