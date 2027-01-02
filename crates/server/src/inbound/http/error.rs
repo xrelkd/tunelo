@@ -34,4 +34,7 @@ pub enum Error {
 
     #[snafu(display("No host is provided"))]
     NoHostProvided,
+
+    #[snafu(display("Proxy authentication required"))]
+    AuthenticationRequired,
 }

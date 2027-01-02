@@ -1,10 +1,7 @@
 use std::{net::SocketAddr, sync::Arc};
 
 use snafu::ResultExt as _;
-use tokio::{
-    io::{AsyncRead, AsyncWrite, AsyncWriteExt},
-    sync::Mutex,
-};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tunelo_base::HostAddress;
 use tunelo_filter::{AclFilter, FilterAction};
 use tunelo_protocol::socks::{
@@ -23,7 +20,7 @@ use crate::{
 
 /// SOCKS5 CONNECT-only inbound handler.
 pub struct Handler<TransportStream> {
-    authentication_manager: Arc<Mutex<AuthenticationManager>>,
+    authentication_manager: Arc<AuthenticationManager>,
     transport: Arc<Transport<TransportStream>>,
     destination_acl: AclFilter,
 }
@@ -32,9 +29,10 @@ impl<TransportStream> Handler<TransportStream>
 where
     TransportStream: Unpin + AsyncRead + AsyncWrite,
 {
+    #[must_use]
     pub const fn new(
         transport: Arc<Transport<TransportStream>>,
-        authentication_manager: Arc<Mutex<AuthenticationManager>>,
+        authentication_manager: Arc<AuthenticationManager>,
         destination_acl: AclFilter,
     ) -> Self {
         Self { authentication_manager, transport, destination_acl }
@@ -133,8 +131,7 @@ where
             .context(error::ParseHandshakeRequestSnafu)?;
         tracing::debug!("Received {req:?}");
 
-        let selected_method =
-            self.authentication_manager.lock().await.supported_method(&client_addr);
+        let selected_method = self.authentication_manager.supported_method(&client_addr);
         let supported_method = match selected_method {
             crate::authentication::AuthenticationMethod::NoAuthentication => {
                 Method::NoAuthentication
@@ -165,14 +162,11 @@ where
                     "Received authentication from user: {}",
                     String::from_utf8_lossy(&request.user_name)
                 );
-                let auth_passed = {
-                    let handler = self.authentication_manager.lock().await;
-                    let auth = Authentication::UsernamePassword {
-                        user_name: request.user_name.clone(),
-                        password: request.password.clone(),
-                    };
-                    handler.authenticate(auth)
-                };
+                let auth_passed =
+                    self.authentication_manager.authenticate(Authentication::UsernamePassword {
+                        user_name: request.user_name,
+                        password: request.password,
+                    });
 
                 if !auth_passed {
                     let reply = UserPasswordHandshakeReply::failure();

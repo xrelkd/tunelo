@@ -1,10 +1,6 @@
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
-use tokio::{
-    net::TcpStream,
-    sync::{Mutex, mpsc},
-    task::JoinSet,
-};
+use tokio::{net::TcpStream, sync::mpsc, task::JoinSet};
 use tokio_util::sync::CancellationToken;
 use tunelo_base::Route;
 use tunelo_filter::{HostFilter, SimpleFilter};
@@ -234,17 +230,17 @@ fn spawn_listeners(
     let resolver = build_resolver()?;
     let filter = build_self_connect_filter(&config.listeners);
     let transport = build_transport(config, resolver, filter)?;
-    let auth = Arc::new(Mutex::new(AuthenticationManager::new()));
     let mut handlers = Vec::new();
 
     for (idx, listener) in config.listeners.iter().cloned().enumerate() {
         let id = ListenerId(idx);
+        let auth = Arc::new(AuthenticationManager::from_listener_auth(&listener.auth));
         let service = Arc::new(
             inbound::HandlerBuilder {
                 listener_name: listener.name.clone(),
                 protocols: listener.protocols.clone(),
                 transport: transport.clone(),
-                authentication_manager: auth.clone(),
+                authentication_manager: auth,
                 client_acl: config.acl.client.clone(),
                 destination_acl: config.acl.destination.clone(),
             }

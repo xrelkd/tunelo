@@ -3,7 +3,7 @@ use std::{
     sync::Arc,
 };
 
-use tokio::{io::AsyncWriteExt as _, sync::Mutex};
+use tokio::io::AsyncWriteExt as _;
 use tunelo_filter::{AclFilter, AclMatcher, AclRule, FilterAction, SimpleFilter};
 use tunelo_transport::{HickoryResolver, Transport};
 
@@ -21,7 +21,7 @@ fn test_handler_with_acl(
     let resolver = Arc::new(HickoryResolver::new_default().expect("resolver"));
     let filter = Arc::new(SimpleFilter::deny_list());
     let transport = Arc::new(Transport::direct(resolver, filter));
-    let auth = Arc::new(Mutex::new(AuthenticationManager::new()));
+    let auth = Arc::new(AuthenticationManager::new());
     HandlerBuilder {
         listener_name: "test".to_owned(),
         protocols: protocols.to_vec(),

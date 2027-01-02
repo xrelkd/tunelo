@@ -10,10 +10,7 @@ use std::{
 };
 
 use snafu::ResultExt as _;
-use tokio::{
-    io::{AsyncRead, AsyncReadExt as _, AsyncWrite, ReadBuf},
-    sync::Mutex,
-};
+use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, ReadBuf};
 use tunelo_filter::{AclFilter, FilterAction};
 use tunelo_transport::Transport;
 
@@ -40,7 +37,7 @@ pub struct HandlerBuilder<TransportStream> {
     pub listener_name: String,
     pub protocols: Vec<InboundProtocol>,
     pub transport: Arc<Transport<TransportStream>>,
-    pub authentication_manager: Arc<Mutex<AuthenticationManager>>,
+    pub authentication_manager: Arc<AuthenticationManager>,
     pub client_acl: AclFilter,
     pub destination_acl: AclFilter,
 }

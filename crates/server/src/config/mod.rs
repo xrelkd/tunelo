@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::{net::SocketAddr, time::Duration};
+use std::{collections::BTreeMap, net::SocketAddr, time::Duration};
 
 pub use tunelo_base::InboundProtocol;
 use tunelo_base::ProxyEndpoint;
@@ -67,6 +67,7 @@ pub struct ListenerConfig {
     pub name: String,
     pub listen: SocketAddr,
     pub protocols: Vec<InboundProtocol>,
+    pub auth: ListenerAuthConfig,
 }
 
 impl ListenerConfig {
@@ -81,6 +82,34 @@ impl ListenerConfig {
 
     #[must_use]
     pub fn has_socks(&self) -> bool { self.supports_socks4a() || self.supports_socks5() }
+}
+
+/// Per-listener authentication mode.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AuthMode {
+    /// No authentication required.
+    #[default]
+    None,
+    /// Username/password authentication required.
+    Required,
+}
+
+/// Per-listener authentication configuration.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ListenerAuthConfig {
+    pub mode: AuthMode,
+    /// Username -> password bytes.
+    pub users: BTreeMap<Vec<u8>, Vec<u8>>,
+    /// HTTP Basic auth realm (used for `Proxy-Authenticate`).
+    pub realm: String,
+}
+
+impl ListenerAuthConfig {
+    #[must_use]
+    pub fn disabled() -> Self { Self::default() }
+
+    #[must_use]
+    pub fn is_required(&self) -> bool { self.mode == AuthMode::Required }
 }
 
 /// Upstream proxy chain configuration.

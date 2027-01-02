@@ -4,10 +4,7 @@ use std::{
 };
 
 use snafu::ResultExt as _;
-use tokio::{
-    io::{AsyncRead, AsyncWrite, AsyncWriteExt},
-    sync::Mutex,
-};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tunelo_base::HostAddress;
 use tunelo_filter::{AclFilter, FilterAction};
 use tunelo_protocol::socks::v4::{Command, Reply, Request};
@@ -21,7 +18,7 @@ use crate::{
 /// SOCKS4/4a CONNECT-only inbound handler.
 pub struct Handler<TransportStream> {
     transport: Arc<Transport<TransportStream>>,
-    _authentication_manager: Arc<Mutex<AuthenticationManager>>,
+    _authentication_manager: Arc<AuthenticationManager>,
     destination_acl: AclFilter,
 }
 
@@ -29,9 +26,10 @@ impl<TransportStream> Handler<TransportStream>
 where
     TransportStream: Unpin + AsyncRead + AsyncWrite,
 {
+    #[must_use]
     pub const fn new(
         transport: Arc<Transport<TransportStream>>,
-        authentication_manager: Arc<Mutex<AuthenticationManager>>,
+        authentication_manager: Arc<AuthenticationManager>,
         destination_acl: AclFilter,
     ) -> Self {
         Self { transport, _authentication_manager: authentication_manager, destination_acl }
