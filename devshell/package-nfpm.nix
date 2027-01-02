@@ -36,15 +36,16 @@ stdenv.mkDerivation {
     mkdir -p "$staging/usr/share/fish/vendor_completions.d"
     mkdir -p "$staging/usr/share/zsh/site-functions"
 
-    cp ${tunelo-static}/bin/tunelo "$staging/usr/bin/"
+    for cmd in tunelo-server tunelo-checker; do
+      cp "${tunelo-static}/bin/$cmd" "$staging/usr/bin/"
+    done
 
     for f in ${tunelo-static}/share/bash-completion/completions/*; do
       base=$(basename "$f")
-      if [ "$base" = "tunelo" ]; then
-        cp "$f" "$staging/usr/share/bash-completion/completions/tunelo.bash"
-      else
-        cp "$f" "$staging/usr/share/bash-completion/completions/"
-      fi
+      case "$base" in
+        *.bash) cp "$f" "$staging/usr/share/bash-completion/completions/" ;;
+        *) cp "$f" "$staging/usr/share/bash-completion/completions/$base.bash" ;;
+      esac
     done
 
     cp ${tunelo-static}/share/fish/vendor_completions.d/* "$staging/usr/share/fish/vendor_completions.d/"

@@ -15,14 +15,22 @@ homepage: "https://github.com/xrelkd/tunelo"
 license: "MIT OR Apache-2.0"
 
 contents:
-  - src: ./usr/bin/tunelo
-    dst: /usr/bin/tunelo
-  - src: ./usr/share/bash-completion/completions/tunelo.bash
-    dst: /usr/share/bash-completion/completions/tunelo.bash
-  - src: ./usr/share/fish/vendor_completions.d/tunelo.fish
-    dst: /usr/share/fish/vendor_completions.d/tunelo.fish
-  - src: ./usr/share/zsh/site-functions/_tunelo
-    dst: /usr/share/zsh/site-functions/_tunelo
+  - src: ./usr/bin/tunelo-server
+    dst: /usr/bin/tunelo-server
+  - src: ./usr/bin/tunelo-checker
+    dst: /usr/bin/tunelo-checker
+  - src: ./usr/share/bash-completion/completions/tunelo-server.bash
+    dst: /usr/share/bash-completion/completions/tunelo-server.bash
+  - src: ./usr/share/bash-completion/completions/tunelo-checker.bash
+    dst: /usr/share/bash-completion/completions/tunelo-checker.bash
+  - src: ./usr/share/fish/vendor_completions.d/tunelo-server.fish
+    dst: /usr/share/fish/vendor_completions.d/tunelo-server.fish
+  - src: ./usr/share/fish/vendor_completions.d/tunelo-checker.fish
+    dst: /usr/share/fish/vendor_completions.d/tunelo-checker.fish
+  - src: ./usr/share/zsh/site-functions/_tunelo-server
+    dst: /usr/share/zsh/site-functions/_tunelo-server
+  - src: ./usr/share/zsh/site-functions/_tunelo-checker
+    dst: /usr/share/zsh/site-functions/_tunelo-checker
 
 overrides:
   deb:

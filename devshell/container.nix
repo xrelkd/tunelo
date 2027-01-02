@@ -23,8 +23,12 @@ dockerTools.buildImage {
 
   config = {
     Entrypoint = [
-      "${tunelo}/bin/tunelo"
-      "socks-server"
+      "${tunelo}/bin/tunelo-server"
+      "serve"
     ];
+    ExposedPorts = {
+      "3128/tcp" = { };
+      "8080/tcp" = { };
+    };
   };
 }

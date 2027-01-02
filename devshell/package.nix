@@ -24,10 +24,12 @@ rustPlatform.buildRustPackage {
   ];
 
   postInstall = ''
-    installShellCompletion --cmd tunelo \
-      --bash <($out/bin/tunelo completions bash) \
-      --fish <($out/bin/tunelo completions fish) \
-      --zsh  <($out/bin/tunelo completions zsh)
+    for cmd in tunelo-server tunelo-checker; do
+      installShellCompletion --cmd $cmd \
+        --bash <($out/bin/$cmd completions bash) \
+        --fish <($out/bin/$cmd completions fish) \
+        --zsh  <($out/bin/$cmd completions zsh)
+    done
   '';
 
   doCheck = false;
@@ -40,7 +42,7 @@ rustPlatform.buildRustPackage {
       asl20
     ];
     maintainers = with maintainers; [ xrelkd ];
-    mainProgram = "tunelo";
+    mainProgram = "tunelo-server";
     platforms = platforms.linux ++ platforms.darwin;
   };
 }
