@@ -65,3 +65,50 @@ async fn rejects_empty_connection() {
         .unwrap_err();
     assert!(matches!(err, inbound::Error::EmptyConnection { .. }));
 }
+
+#[tokio::test]
+async fn rejects_disabled_socks4a_when_only_http_enabled() {
+    let handler = test_handler(&[InboundProtocol::Http]);
+    let (mut client, server) = tokio::io::duplex(64);
+    client.write_all(&[0x04]).await.unwrap();
+    let err = handler
+        .handle(server, SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 1))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, inbound::Error::ProtocolNotEnabled { protocol: "socks4a", .. }));
+}
+
+#[tokio::test]
+async fn routes_socks5_byte_to_socks_handler_when_enabled() {
+    let handler =
+        test_handler(&[InboundProtocol::Socks4a, InboundProtocol::Socks5, InboundProtocol::Http]);
+    let (mut client, server) = tokio::io::duplex(64);
+    // Version byte only; socks5 handler should take over and fail on incomplete
+    // handshake.
+    client.write_all(&[0x05]).await.unwrap();
+    drop(client);
+    let err = handler
+        .handle(server, SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 1))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, inbound::Error::Socks { .. }));
+}
+
+#[tokio::test]
+async fn routes_http_to_http_handler_when_enabled() {
+    let handler =
+        test_handler(&[InboundProtocol::Socks4a, InboundProtocol::Socks5, InboundProtocol::Http]);
+    let (mut client, server) = tokio::io::duplex(512);
+    // Complete HTTP request; dispatcher should route to HTTP handler.
+    // Upstream connect will fail fast (closed local port), proving HTTP path
+    // was selected.
+    client
+        .write_all(b"GET http://127.0.0.1:1/ HTTP/1.1\r\nHost: 127.0.0.1:1\r\n\r\n")
+        .await
+        .unwrap();
+    let err = handler
+        .handle(server, SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 1))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, inbound::Error::Http { .. }));
+}

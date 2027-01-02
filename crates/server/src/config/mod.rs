@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use std::{net::SocketAddr, time::Duration};
 
 pub use tunelo_base::InboundProtocol;
