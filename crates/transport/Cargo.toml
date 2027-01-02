@@ -23,8 +23,9 @@ tokio = { workspace = true, features = [
   "time",
 ] }
 
-snafu              = { workspace = true }
-trust-dns-resolver = { workspace = true }
+hickory-resolver = { workspace = true }
+
+snafu = { workspace = true }
 
 tunelo-base   = { workspace = true }
 tunelo-client = { workspace = true }

@@ -28,7 +28,7 @@ use self::{
 pub use self::{
     error::Error,
     relay::RelayReport,
-    resolver::{DummyResolver, Resolver, TokioResolver, TrustDnsResolver},
+    resolver::{DummyResolver, HickoryResolver, Resolver, TokioResolver},
 };
 
 pub struct Transport<Stream> {

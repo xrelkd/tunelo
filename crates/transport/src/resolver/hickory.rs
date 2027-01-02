@@ -1,9 +1,9 @@
 use futures::FutureExt;
-use snafu::ResultExt;
-use trust_dns_resolver::{
-    AsyncResolver, TokioAsyncResolver,
+use hickory_resolver::{
+    TokioAsyncResolver,
     config::{ResolverConfig, ResolverOpts},
 };
+use snafu::ResultExt;
 
 use crate::{
     Error, error,
@@ -11,12 +11,12 @@ use crate::{
 };
 
 #[derive(Clone)]
-pub struct TrustDnsResolver {
+pub struct HickoryResolver {
     resolver: TokioAsyncResolver,
 }
 
-impl TrustDnsResolver {
-    /// Creates a new `TrustDnsResolver` with custom configuration.
+impl HickoryResolver {
+    /// Creates a new `HickoryResolver` with custom configuration.
     ///
     /// # Errors
     ///
@@ -25,11 +25,11 @@ impl TrustDnsResolver {
         resolver_config: ResolverConfig,
         resolver_opts: ResolverOpts,
     ) -> Result<Self, Error> {
-        let resolver = AsyncResolver::tokio(resolver_config, resolver_opts);
+        let resolver = TokioAsyncResolver::tokio(resolver_config, resolver_opts);
         Ok(Self { resolver })
     }
 
-    /// Creates a new `TrustDnsResolver` with default configuration.
+    /// Creates a new `HickoryResolver` with default configuration.
     ///
     /// # Errors
     ///
@@ -38,27 +38,27 @@ impl TrustDnsResolver {
         Self::new(ResolverConfig::default(), ResolverOpts::default())
     }
 
-    /// Creates a new `TrustDnsResolver` from system configuration.
+    /// Creates a new `HickoryResolver` from system configuration.
     ///
     /// # Errors
     ///
     /// Returns an error if the resolver cannot be initialized from system
     /// config.
     pub fn from_system_conf() -> Result<Self, Error> {
-        AsyncResolver::tokio_from_system_conf()
+        TokioAsyncResolver::tokio_from_system_conf()
             .map(|resolver| Self { resolver })
-            .context(error::InitializeTrustDnsResolverSnafu)
+            .context(error::InitializeHickoryResolverSnafu)
     }
 }
 
-impl Resolver for TrustDnsResolver {
+impl Resolver for HickoryResolver {
     fn resolve(&self, host: &str) -> Resolve {
         let host = host.to_owned();
         let resolver = self.resolver.clone();
 
         async move {
             let response =
-                resolver.lookup_ip(host).await.context(error::LookupTrustDnsResolverSnafu)?;
+                resolver.lookup_ip(host).await.context(error::LookupHickoryResolverSnafu)?;
 
             Ok(response.iter().collect())
         }

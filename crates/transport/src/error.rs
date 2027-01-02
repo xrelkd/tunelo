@@ -22,11 +22,11 @@ pub enum Error {
     #[snafu(display("Connect to forbidden hosts: {:?}", hosts))]
     ConnectForbiddenHosts { hosts: Vec<HostAddress> },
 
-    #[snafu(display("Could not initialize trust_dns_resolver, error: {}", source))]
-    InitializeTrustDnsResolver { source: trust_dns_resolver::error::ResolveError },
+    #[snafu(display("Could not initialize hickory resolver, error: {}", source))]
+    InitializeHickoryResolver { source: hickory_resolver::error::ResolveError },
 
-    #[snafu(display("Could not resolve domain name via trust_dns_resolver, error: {}", source))]
-    LookupTrustDnsResolver { source: trust_dns_resolver::error::ResolveError },
+    #[snafu(display("Could not resolve domain name via hickory resolver, error: {}", source))]
+    LookupHickoryResolver { source: hickory_resolver::error::ResolveError },
 
     #[snafu(display("Relay I/O error: {source}"))]
     RelayIo { source: std::io::Error },

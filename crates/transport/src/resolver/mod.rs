@@ -4,10 +4,10 @@ use futures::Future;
 
 use crate::Error;
 
+mod hickory;
 mod tokio_dns;
-mod trust_dns;
 
-pub use self::{tokio_dns::TokioResolver, trust_dns::TrustDnsResolver};
+pub use self::{hickory::HickoryResolver, tokio_dns::TokioResolver};
 
 pub type Resolve = Pin<Box<dyn Future<Output = Result<Vec<IpAddr>, Error>> + Send>>;
 

@@ -57,17 +57,21 @@ serde      = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
 
-byteorder          = "1"
-bytes              = "1"
-clap               = { version = "4", features = ["derive", "env"] }
-clap_complete      = "4"
-http               = "1.4"
-httparse           = "1"
-rustls-pki-types   = "1"
-snafu              = "0.9"
-trust-dns-resolver = "0.23"
-url                = "2"
-webpki-roots       = "1.0"
+hickory-resolver = { version = "0.24", features = [
+  "system-config",
+  "tokio-runtime",
+] }
+rustls-pki-types = "1"
+
+byteorder     = "1"
+bytes         = "1"
+clap          = { version = "4", features = ["derive", "env"] }
+clap_complete = "4"
+http          = "1.4"
+httparse      = "1"
+snafu         = "0.9"
+url           = "2"
+webpki-roots  = "1.0"
 
 tunelo-base       = { path = "./crates/base" }
 tunelo-checker    = { path = "./crates/checker" }
