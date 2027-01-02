@@ -40,6 +40,6 @@ set -eu
 /usr/bin/tunelo-checker version
 EOF
 
-EXPOSE 3128 8080
+EXPOSE 1080 3128
 
 ENTRYPOINT ["/usr/bin/tunelo-server", "serve"]
