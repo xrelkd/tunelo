@@ -24,17 +24,25 @@ rustPlatform.buildRustPackage {
   ];
 
   postInstall = ''
-    installShellCompletion --cmd tunelo \
-      --bash <($out/bin/tunelo completions bash) \
-      --fish <($out/bin/tunelo completions fish) \
-      --zsh  <($out/bin/tunelo completions zsh)
+    for cmd in tunelo-server tunelo-checker; do
+      installShellCompletion --cmd $cmd \
+        --bash <($out/bin/$cmd completions bash) \
+        --fish <($out/bin/$cmd completions fish) \
+        --zsh  <($out/bin/$cmd completions zsh)
+    done
   '';
 
   doCheck = false;
 
   meta = with lib; {
+    description = "Proxy server that supports SOCKS4a, SOCKS5 and HTTP tunnel";
     homepage = "https://github.com/xrelkd/tunelo";
-    license = with licenses; [ gpl3Only ];
+    license = with licenses; [
+      mit
+      asl20
+    ];
     maintainers = with maintainers; [ xrelkd ];
+    mainProgram = "tunelo-server";
+    platforms = platforms.linux ++ platforms.darwin;
   };
 }

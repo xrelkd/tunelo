@@ -13,7 +13,9 @@ on:
   pull_request:
     paths:
       - ".github/**"
-      - "src/**"
+      - "tunelo/**"
+      - "crates/**"
+      - "devshell/**"
       - Cargo.lock
       - Cargo.toml
       - deny.toml

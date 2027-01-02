@@ -1,24 +1,45 @@
+# syntax=docker/dockerfile:1.4
+
+# This is the build stage for tunelo. Here we create the binary in a temporary image.
 FROM rust AS builder
 
-WORKDIR /build
+RUN <<EOF
+#!/usr/bin/env ash
 
+set -eu
+
+apk add --no-cache \
+    musl-dev
+EOF
+
+WORKDIR /build
 COPY . /build
 
-# show backtraces
-ENV RUST_BACKTRACE=1
+RUN <<EOF
+#!/usr/bin/env ash
 
-RUN apk add --no-cache -U musl-dev binutils file \
-    && cargo build --release \
-    && strip target/release/tunelo \
-    && file target/release/tunelo \
-    && cp target/release/tunelo /usr/bin
+set -eu
 
-FROM alpine AS final
+# check if executable works in this container
+cargo build --locked --release --package tunelo-server-bin --package tunelo-checker-bin
+EOF
 
-RUN apk add --no-cache -U libgcc
+# This is the 2nd stage: a very small image where we copy the binaries.
+FROM alpine AS tunelo
 
-COPY --from=builder /usr/bin/tunelo /usr/bin/
+COPY --from=builder /build/target/release/tunelo-server /usr/bin
+COPY --from=builder /build/target/release/tunelo-checker /usr/bin
 
-EXPOSE 3128 3129/udp
+RUN <<EOF
+#!/usr/bin/env ash
 
-ENTRYPOINT ["/usr/bin/tunelo", "socks-server"]
+set -eu
+
+# check if executable works in this container
+/usr/bin/tunelo-server version
+/usr/bin/tunelo-checker version
+EOF
+
+EXPOSE 1080 3128
+
+ENTRYPOINT ["/usr/bin/tunelo-server", "serve"]

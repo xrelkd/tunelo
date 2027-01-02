@@ -1,0 +1,15 @@
+[default]
+extend-ignore-identifiers-re = [
+  # long base64 strings
+  "[a-zA-Z0-9+/]{50,}",
+]
+
+[default.extend-words]
+# Rust keywords and common abbreviations
+crate = "crate"
+Crate = "Crate"
+ser   = "ser"
+de    = "de"
+
+[files]
+extend-exclude = ["target/", "Cargo.lock", "flake.lock"]

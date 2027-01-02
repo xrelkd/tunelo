@@ -1,0 +1,25 @@
+[package]
+name                   = "tunelo-cli-common"
+description            = "Tunelo shared CLI helpers (config, logging)"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+repository.workspace   = true
+readme.workspace       = true
+license.workspace      = true
+categories.workspace   = true
+keywords.workspace     = true
+
+[dependencies]
+tracing            = { workspace = true }
+tracing-journald   = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+serde      = { workspace = true }
+serde_yaml = { workspace = true }
+
+snafu = { workspace = true }
+
+[lints]
+workspace = true

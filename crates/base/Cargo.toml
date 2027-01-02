@@ -1,0 +1,21 @@
+[package]
+name                   = "tunelo-base"
+description            = "Tunelo base types and shared primitives"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+repository.workspace   = true
+readme.workspace       = true
+license.workspace      = true
+categories.workspace   = true
+keywords.workspace     = true
+
+[dependencies]
+serde = { workspace = true }
+
+snafu = { workspace = true }
+url   = { workspace = true }
+
+[lints]
+workspace = true

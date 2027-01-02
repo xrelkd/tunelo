@@ -1,0 +1,31 @@
+# tunelo-checker job file (optional)
+#
+# Use with:
+#   tunelo-checker --job ./check.yaml
+#   tunelo-checker job validate --job ./check.yaml
+
+version: 1
+
+targets:
+  - http://127.0.0.1:3128
+  # - socks5://127.0.0.1:1080
+  # - file: ./proxies.txt
+
+probes:
+  - type: tcp_connect
+  # - type: tcp_through_proxy
+  #   destination: example.com:80
+  # - type: http_through_proxy
+  #   method: GET
+  #   url: https://httpbin.org/ip
+  #   expected_status: 200
+
+options:
+  concurrency: 64
+  timeout_ms: 3000
+  retries: 0
+  backoff_ms: 200
+
+output:
+  format: table # table | json | jsonl
+  # path: ./result.jsonl
