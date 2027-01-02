@@ -12,7 +12,7 @@ description: |
   Statically linked binary.
 vendor: "Tunelo"
 homepage: "https://github.com/xrelkd/tunelo"
-license: "MIT"
+license: "MIT OR Apache-2.0"
 
 contents:
   - src: ./usr/bin/tunelo

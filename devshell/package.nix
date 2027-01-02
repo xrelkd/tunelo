@@ -35,7 +35,10 @@ rustPlatform.buildRustPackage {
   meta = with lib; {
     description = "Proxy server that supports SOCKS4a, SOCKS5 and HTTP tunnel";
     homepage = "https://github.com/xrelkd/tunelo";
-    license = with licenses; [ mit ];
+    license = with licenses; [
+      mit
+      asl20
+    ];
     maintainers = with maintainers; [ xrelkd ];
     mainProgram = "tunelo";
     platforms = platforms.linux ++ platforms.darwin;

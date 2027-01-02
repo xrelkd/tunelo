@@ -32,7 +32,10 @@ rustPlatform.buildRustPackage {
   meta = with lib; {
     description = "Proxy server and client toolkit (statically linked)";
     homepage = "https://github.com/xrelkd/tunelo";
-    license = licenses.mit;
+    license = with licenses; [
+      mit
+      asl20
+    ];
     platforms = platforms.linux;
     maintainers = with maintainers; [ xrelkd ];
     mainProgram = "tunelo";
