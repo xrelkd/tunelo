@@ -1564,6 +1564,7 @@ dependencies = [
 name = "tunelo-protocol"
 version = "0.2.0"
 dependencies = [
+ "base64",
  "byteorder",
  "bytes",
  "http",
