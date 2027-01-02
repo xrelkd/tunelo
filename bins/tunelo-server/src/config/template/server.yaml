@@ -91,3 +91,33 @@ server:
 #   chain:
 #     - "socks5://127.0.0.1:9001"
 #     - "http://127.0.0.1:9002"
+
+# acl (access control / destination filtering)
+#
+# Tunelo always denies connections to its own listener addresses (self-connect guard).
+#
+# Rule evaluation: rules are checked in order; the first matching rule wins.
+# If no rule matches, `default` is used.
+#
+# clients:
+#   Controls which incoming proxy clients (source peer IP addresses) are allowed
+#   to connect to this tunelo-server listener.
+#   Matchers: client IP address or CIDR only (e.g. 127.0.0.1, 192.168.1.0/24, ::1/128).
+#
+# destinations:
+#   Controls which target destinations (the host requested by the client) tunelo
+#   is allowed to connect/forward to.
+#   Matchers: destination domain, wildcard domain (*.example.com), IP, CIDR,
+#     port (port:25), or socket (127.0.0.1:8080, [::1]:8080).
+#   Destination filtering is applied to the requested destination before connect/resolve.
+acl:
+  clients:
+    default: allow
+    rules: []
+
+  destinations:
+    default: allow
+    rules:
+      - deny: 127.0.0.1
+      - deny: ::1
+      - deny: localhost

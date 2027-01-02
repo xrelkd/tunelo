@@ -1,3 +1,4 @@
+mod acl;
 mod limits;
 mod listener;
 mod server;
@@ -28,6 +29,8 @@ pub struct Config {
     /// Optional upstream proxy chain. Omit for direct connections.
     #[serde(default)]
     pub upstream: Option<UpstreamConfig>,
+    #[serde(default)]
+    pub acl: acl::AclConfig,
 }
 
 impl Default for Config {
@@ -66,6 +69,7 @@ impl Config {
         }
         let _: domain::LimitsConfig = self.server.limits.clone().try_into_domain()?;
         let _: domain::TimeoutsConfig = self.server.timeouts.clone().try_into_domain()?;
+        drop(self.acl.clone().try_into_domain()?);
         Ok(())
     }
 
@@ -78,6 +82,7 @@ impl Config {
             upstream,
             limits: self.server.limits.try_into_domain()?,
             timeouts: self.server.timeouts.try_into_domain()?,
+            acl: self.acl.try_into_domain()?,
         })
     }
 }

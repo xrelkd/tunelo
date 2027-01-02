@@ -270,3 +270,133 @@ server:
     let err = cfg.try_into_domain().unwrap_err();
     assert!(err.contains("idle_timeout_ms"));
 }
+
+#[test]
+fn acl_config_deserializes_and_maps_to_domain() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+acl:
+  clients:
+    default: deny
+    rules:
+      - allow: 127.0.0.1/32
+      - allow: 192.168.1.0/24
+  destinations:
+    default: allow
+    rules:
+      - deny: 127.0.0.0/8
+      - deny: localhost
+      - deny: "*.internal.example"
+      - deny: "port:25"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let domain = cfg.try_into_domain().unwrap();
+
+    assert_eq!(
+        domain.acl.client.check_client_ip("127.0.0.1".parse().unwrap()),
+        tunelo_filter::FilterAction::Allow
+    );
+    assert_eq!(
+        domain.acl.client.check_client_ip("10.0.0.1".parse().unwrap()),
+        tunelo_filter::FilterAction::Deny
+    );
+    assert_eq!(
+        domain.acl.destination.check_host_address(&tunelo_base::HostAddress::DomainName {
+            host: "localhost".to_owned(),
+            port: 80,
+        }),
+        tunelo_filter::FilterAction::Deny
+    );
+    assert_eq!(
+        domain.acl.destination.check_host_address(&tunelo_base::HostAddress::DomainName {
+            host: "api.internal.example".to_owned(),
+            port: 443,
+        }),
+        tunelo_filter::FilterAction::Deny
+    );
+    assert_eq!(
+        domain.acl.destination.check_host_address(&tunelo_base::HostAddress::DomainName {
+            host: "example.com".to_owned(),
+            port: 443,
+        }),
+        tunelo_filter::FilterAction::Allow
+    );
+}
+
+#[test]
+fn acl_client_default_deny_with_empty_rules_denies_all() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+acl:
+  clients:
+    default: deny
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let domain = cfg.try_into_domain().unwrap();
+    assert_eq!(
+        domain.acl.client.check_client_ip("127.0.0.1".parse().unwrap()),
+        tunelo_filter::FilterAction::Deny
+    );
+}
+
+#[test]
+fn acl_rejects_invalid_client_cidr() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+acl:
+  clients:
+    default: deny
+    rules:
+      - allow: "not-an-ip"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("acl.clients.rules"));
+}
+
+#[test]
+fn acl_rejects_invalid_destination_matcher() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+acl:
+  destinations:
+    rules:
+      - deny: "port:not-a-port"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("acl.destinations.rules"));
+}
+
+#[test]
+fn omitted_acl_defaults_to_allow_all() {
+    let cfg = Config::default();
+    let domain = cfg.try_into_domain().unwrap();
+    assert_eq!(
+        domain.acl.client.check_client_ip("203.0.113.1".parse().unwrap()),
+        tunelo_filter::FilterAction::Allow
+    );
+    assert_eq!(
+        domain.acl.destination.check_host_address(&tunelo_base::HostAddress::DomainName {
+            host: "example.com".to_owned(),
+            port: 443,
+        }),
+        tunelo_filter::FilterAction::Allow
+    );
+}
