@@ -59,7 +59,7 @@ impl ConnectionLimiter {
     /// is exhausted.
     pub fn try_acquire(
         &self,
-        listener: ListenerId,
+        ListenerId(listener): ListenerId,
     ) -> Result<ConnectionPermit, ConnectionLimitError> {
         let global =
             Arc::clone(&self.global).try_acquire_owned().map_err(|_| ConnectionLimitError {
@@ -67,7 +67,7 @@ impl ConnectionLimiter {
                 max_connections: self.max_connections,
             })?;
 
-        let listener_permit = match self.per_listener.get(listener.0).and_then(Clone::clone) {
+        let listener_permit = match self.per_listener.get(listener).and_then(Clone::clone) {
             Some(limit) => {
                 let permit =
                     limit.semaphore.try_acquire_owned().map_err(|_| ConnectionLimitError {
