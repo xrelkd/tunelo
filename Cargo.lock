@@ -1463,7 +1463,7 @@ dependencies = [
 
 [[package]]
 name = "tunelo-base"
-version = "0.1.13"
+version = "0.2.0"
 dependencies = [
  "serde",
  "snafu",
@@ -1472,7 +1472,7 @@ dependencies = [
 
 [[package]]
 name = "tunelo-checker"
-version = "0.1.13"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "futures",
@@ -1491,7 +1491,7 @@ dependencies = [
 
 [[package]]
 name = "tunelo-checker-bin"
-version = "0.1.13"
+version = "0.2.0"
 dependencies = [
  "clap",
  "clap_complete",
@@ -1509,7 +1509,7 @@ dependencies = [
 
 [[package]]
 name = "tunelo-cli-common"
-version = "0.1.13"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_yaml",
@@ -1521,7 +1521,7 @@ dependencies = [
 
 [[package]]
 name = "tunelo-client"
-version = "0.1.13"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "httparse",
@@ -1534,14 +1534,14 @@ dependencies = [
 
 [[package]]
 name = "tunelo-filter"
-version = "0.1.13"
+version = "0.2.0"
 dependencies = [
  "tunelo-base",
 ]
 
 [[package]]
 name = "tunelo-integration-tests"
-version = "0.1.13"
+version = "0.2.0"
 dependencies = [
  "httparse",
  "tokio",
@@ -1555,7 +1555,7 @@ dependencies = [
 
 [[package]]
 name = "tunelo-protocol"
-version = "0.1.13"
+version = "0.2.0"
 dependencies = [
  "byteorder",
  "bytes",
@@ -1570,7 +1570,7 @@ dependencies = [
 
 [[package]]
 name = "tunelo-server"
-version = "0.1.13"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "futures",
@@ -1590,7 +1590,7 @@ dependencies = [
 
 [[package]]
 name = "tunelo-server-bin"
-version = "0.1.13"
+version = "0.2.0"
 dependencies = [
  "clap",
  "clap_complete",
@@ -1610,7 +1610,7 @@ dependencies = [
 
 [[package]]
 name = "tunelo-transport"
-version = "0.1.13"
+version = "0.2.0"
 dependencies = [
  "futures",
  "hickory-resolver",
