@@ -27,8 +27,8 @@ dockerTools.buildImage {
       "serve"
     ];
     ExposedPorts = {
+      "1080/tcp" = { };
       "3128/tcp" = { };
-      "8080/tcp" = { };
     };
   };
 }
