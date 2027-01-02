@@ -27,6 +27,7 @@ async fn serves_socks5_and_http_listeners() {
             upstream: None,
             limits: tunelo_server::config::LimitsConfig::default(),
             timeouts: tunelo_server::config::TimeoutsConfig::default(),
+            acl: tunelo_server::config::AclConfig::default(),
         };
         (config, (socks_port, http_port))
     });
@@ -104,6 +105,7 @@ async fn multiple_mixed_listeners_on_different_ports() {
             upstream: None,
             limits: tunelo_server::config::LimitsConfig::default(),
             timeouts: tunelo_server::config::TimeoutsConfig::default(),
+            acl: tunelo_server::config::AclConfig::default(),
         };
         (config, [port_a, port_b])
     });
