@@ -239,14 +239,17 @@ fn spawn_listeners(
 
     for (idx, listener) in config.listeners.iter().cloned().enumerate() {
         let id = ListenerId(idx);
-        let service = Arc::new(inbound::Handler::new(
-            listener.name.clone(),
-            &listener.protocols,
-            transport.clone(),
-            auth.clone(),
-            config.acl.client.clone(),
-            &config.acl.destination,
-        ));
+        let service = Arc::new(
+            inbound::HandlerBuilder {
+                listener_name: listener.name.clone(),
+                protocols: listener.protocols.clone(),
+                transport: transport.clone(),
+                authentication_manager: auth.clone(),
+                client_acl: config.acl.client.clone(),
+                destination_acl: config.acl.destination.clone(),
+            }
+            .build(),
+        );
         let acceptor = TcpAcceptor::bind(listener.listen)
             .map_err(|source| EngineError::Bind { addr: listener.listen, source })?;
         handlers.push(service);

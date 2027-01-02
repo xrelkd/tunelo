@@ -7,7 +7,7 @@ use tokio::{io::AsyncWriteExt as _, sync::Mutex};
 use tunelo_filter::{AclFilter, AclMatcher, AclRule, FilterAction, SimpleFilter};
 use tunelo_transport::{HickoryResolver, Transport};
 
-use super::Handler;
+use super::{Handler, HandlerBuilder};
 use crate::{authentication::AuthenticationManager, config::InboundProtocol, inbound};
 
 fn test_handler(protocols: &[InboundProtocol]) -> Handler<tokio::net::TcpStream> {
@@ -22,7 +22,15 @@ fn test_handler_with_acl(
     let filter = Arc::new(SimpleFilter::deny_list());
     let transport = Arc::new(Transport::direct(resolver, filter));
     let auth = Arc::new(Mutex::new(AuthenticationManager::new()));
-    Handler::new("test", protocols, transport, auth, client_acl, &AclFilter::allow_all())
+    HandlerBuilder {
+        listener_name: "test".to_owned(),
+        protocols: protocols.to_vec(),
+        transport,
+        authentication_manager: auth,
+        client_acl,
+        destination_acl: AclFilter::allow_all(),
+    }
+    .build()
 }
 
 #[tokio::test]

@@ -35,19 +35,30 @@ pub struct Handler<TransportStream> {
     client_acl: AclFilter,
 }
 
-impl<TransportStream> Handler<TransportStream>
+/// Builder for [`Handler`].
+pub struct HandlerBuilder<TransportStream> {
+    pub listener_name: String,
+    pub protocols: Vec<InboundProtocol>,
+    pub transport: Arc<Transport<TransportStream>>,
+    pub authentication_manager: Arc<Mutex<AuthenticationManager>>,
+    pub client_acl: AclFilter,
+    pub destination_acl: AclFilter,
+}
+
+impl<TransportStream> HandlerBuilder<TransportStream>
 where
     TransportStream: Unpin + AsyncRead + AsyncWrite,
 {
     #[must_use]
-    pub fn new(
-        listener_name: impl Into<String>,
-        protocols: &[InboundProtocol],
-        transport: Arc<Transport<TransportStream>>,
-        authentication_manager: Arc<Mutex<AuthenticationManager>>,
-        client_acl: AclFilter,
-        destination_acl: &AclFilter,
-    ) -> Self {
+    pub fn build(self) -> Handler<TransportStream> {
+        let Self {
+            listener_name,
+            protocols,
+            transport,
+            authentication_manager,
+            client_acl,
+            destination_acl,
+        } = self;
         let has = |p: InboundProtocol| protocols.contains(&p);
 
         let socks_v4 = has(InboundProtocol::Socks4a).then(|| {
@@ -68,12 +79,17 @@ where
         });
         let http = has(InboundProtocol::Http).then(|| {
             tracing::info!("HTTP proxy is enabled");
-            http::Handler::new(transport, authentication_manager, destination_acl.clone())
+            http::Handler::new(transport, authentication_manager, destination_acl)
         });
 
-        Self { listener_name: listener_name.into(), socks_v4, socks_v5, http, client_acl }
+        Handler { listener_name, socks_v4, socks_v5, http, client_acl }
     }
+}
 
+impl<TransportStream> Handler<TransportStream>
+where
+    TransportStream: Unpin + AsyncRead + AsyncWrite,
+{
     /// Handles an inbound connection by detecting protocol from the first byte.
     ///
     /// # Errors
