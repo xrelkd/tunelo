@@ -44,11 +44,8 @@
   - TCP connect probe (`--tcp-connect`)
   - TCP-through-proxy probe (`--tcp-dest <host:port>`)
   - HTTP-through-proxy probe (`--http-url <url>`, method/expected status configurable)
-  - Job files (`job init` / `job validate` / `job show` / `job template`)
+  - Job files
   - Output formats: `table`, `json`, `jsonl`
-- [x] **Configuration management** for `tunelo-server` (`config show|cat|default|path|check|init`)
-- [x] **Logging controls**: tracing filter, journald/stdout/stderr/file outputs
-- [x] Rust workspace with reusable crates (`base`, `protocol`, `transport`, `filter`, `server`, `checker`, `client`, ...)
 
 ## Quick Start
 
@@ -350,21 +347,6 @@ server:
 
 > [!NOTE]
 > The built-in template is the source of truth. Use `tunelo-server config default` to print the template shipped with your binary.
-
-## Architecture
-
-| Component             | Type | Description                                                          |
-| --------------------- | ---- | -------------------------------------------------------------------- |
-| `tunelo-server`       | Bin  | Proxy server daemon (config, listeners, graceful shutdown)           |
-| `tunelo-checker`      | Bin  | Proxy checking CLI (probes, job files, JSON/table output)            |
-| `crates/server`       | Lib  | Server engine, inbound wiring, authentication/config domain types     |
-| `crates/checker`      | Lib  | Probe execution and reporting                                        |
-| `crates/transport`    | Lib  | Transport connectors/resolver/relay (direct, file-backed, proxy)     |
-| `crates/protocol`     | Lib  | SOCKS/HTTP protocol handling                                         |
-| `crates/filter`       | Lib  | Host filtering rules                                                 |
-| `crates/client`       | Lib  | Client-side connection helpers                                       |
-| `crates/base`         | Lib  | Shared address/endpoint/route types                                  |
-| `crates/cli-common`   | Lib  | Shared CLI/config/logging helpers                                    |
 
 ## Development
 
