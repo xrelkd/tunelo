@@ -3,7 +3,9 @@ use std::{net::SocketAddr, time::Duration};
 use tokio::task::JoinHandle;
 use tunelo_base::ProxyEndpoint;
 use tunelo_server::{
-    config::{InboundProtocol, ListenerConfig, ServerConfig, ShutdownConfig},
+    config::{
+        InboundProtocol, LimitsConfig, ListenerConfig, ServerConfig, ShutdownConfig, TimeoutsConfig,
+    },
     engine::ServerBuilder,
 };
 
@@ -111,6 +113,8 @@ pub fn direct_server_config(listener: ListenerConfig) -> ServerConfig {
         shutdown: ShutdownConfig { drain_timeout: Duration::from_secs(2) },
         listeners: vec![listener],
         upstream: None,
+        limits: LimitsConfig::default(),
+        timeouts: TimeoutsConfig::default(),
     }
 }
 

@@ -25,6 +25,8 @@ async fn serves_socks5_and_http_listeners() {
             },
             listeners: vec![socks5_listener("socks", socks_port), http_listener("http", http_port)],
             upstream: None,
+            limits: tunelo_server::config::LimitsConfig::default(),
+            timeouts: tunelo_server::config::TimeoutsConfig::default(),
         };
         (config, (socks_port, http_port))
     });
@@ -91,7 +93,7 @@ async fn mixed_listener_serves_socks5_and_http_on_same_port() {
 async fn multiple_mixed_listeners_on_different_ports() {
     let echo = RunningTestService::spawn_tcp_echo().await;
 
-    let (server, (port_a, port_b)) = RunningProxyServer::start_with_retry(|| {
+    let (server, ports) = RunningProxyServer::start_with_retry(|| {
         let port_a = reserve_port();
         let port_b = reserve_port();
         let config = tunelo_server::config::ServerConfig {
@@ -100,11 +102,13 @@ async fn multiple_mixed_listeners_on_different_ports() {
             },
             listeners: vec![mixed_listener("mixed-a", port_a), mixed_listener("mixed-b", port_b)],
             upstream: None,
+            limits: tunelo_server::config::LimitsConfig::default(),
+            timeouts: tunelo_server::config::TimeoutsConfig::default(),
         };
-        (config, (port_a, port_b))
+        (config, [port_a, port_b])
     });
 
-    for port in [port_a, port_b] {
+    for port in ports {
         let socks_client = ProxyClient::builder()
             .connect_timeout(Duration::from_secs(5))
             .build(Route::single(socks5_endpoint(port)));
