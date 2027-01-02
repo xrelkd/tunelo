@@ -70,6 +70,29 @@ server:
     #   listen: "127.0.0.1:7001"
     #   protocols: ["socks4a", "socks5", "http"]
 
+# auth (optional, proxy authentication)
+#
+# Configure shared credentials here and enable auth per listener.
+# When auth is omitted, no authentication is required (default).
+#
+# auth:
+#   users:
+#     - username: alice
+#       password_env: TUNELO_AUTH_ALICE_PASSWORD
+#     # - username: bob
+#     #   password: "plain-text-password"   # supported, but prefer password_env
+#
+# To require auth on a listener:
+#   server:
+#     listeners:
+#       - name: mixed-main
+#         kind: mixed
+#         listen: "127.0.0.1:7890"
+#         protocols: ["socks4a", "socks5", "http"]
+#         auth:
+#           mode: required
+#           realm: Tunelo
+#
 # upstream (optional, upstream proxy chain)
 #
 # Default (when upstream is not set):

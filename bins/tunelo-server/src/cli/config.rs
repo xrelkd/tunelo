@@ -2,8 +2,12 @@ use std::{io::Write, path::Path};
 
 use tunelo_cli_common::config as common_config;
 
-use super::{Cli, ConfigCommand};
-use crate::{config as app_config, config::Config, error::Error};
+use crate::{
+    cli::{Cli, ConfigCommand},
+    config as app_config,
+    config::Config,
+    error::Error,
+};
 
 pub fn handle(command: ConfigCommand, explicit: Option<&Path>, cli: &Cli) -> Result<(), Error> {
     let path = app_config::resolve_config_path(explicit);

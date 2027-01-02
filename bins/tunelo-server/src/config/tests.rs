@@ -428,3 +428,171 @@ fn omitted_acl_defaults_to_allow_all() {
         tunelo_filter::FilterAction::Allow
     );
 }
+
+#[test]
+fn auth_defaults_to_none() {
+    let cfg = Config::default();
+    let domain = cfg.try_into_domain().expect("default config should be valid");
+    assert!(domain.listeners.iter().all(|l| !l.auth.is_required()));
+}
+
+#[test]
+fn listener_auth_required_with_password_maps_to_domain() {
+    let yaml = r#"
+auth:
+  users:
+    - username: alice
+      password: secret
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+      auth:
+        mode: required
+        realm: MyRealm
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let domain = cfg.try_into_domain().unwrap();
+    let auth = &domain.listeners[0].auth;
+    assert!(auth.is_required());
+    assert_eq!(auth.realm, "MyRealm");
+    assert_eq!(auth.users.get(b"alice".as_slice()), Some(&b"secret".to_vec()));
+}
+
+#[test]
+#[expect(unsafe_code, reason = "test mutates process env in isolated nextest process")]
+fn listener_auth_required_with_password_env_maps_to_domain() {
+    // SAFETY: nextest runs each test in its own process.
+    unsafe { std::env::set_var("TUNELO_TEST_AUTH_PASSWORD", "env-secret") };
+    let yaml = r#"
+auth:
+  users:
+    - username: alice
+      password_env: TUNELO_TEST_AUTH_PASSWORD
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+      auth:
+        mode: required
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let domain = cfg.try_into_domain().unwrap();
+    let auth = &domain.listeners[0].auth;
+    assert!(auth.is_required());
+    assert_eq!(auth.users.get(b"alice".as_slice()), Some(&b"env-secret".to_vec()));
+    unsafe { std::env::remove_var("TUNELO_TEST_AUTH_PASSWORD") };
+}
+
+#[test]
+fn rejects_required_auth_without_users() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+      auth:
+        mode: required
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("no auth.users are configured"));
+}
+
+#[test]
+fn rejects_duplicate_auth_usernames() {
+    let yaml = r#"
+auth:
+  users:
+    - username: alice
+      password: one
+    - username: alice
+      password: two
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("duplicate username"));
+}
+
+#[test]
+fn rejects_auth_user_without_password_source() {
+    let yaml = r#"
+auth:
+  users:
+    - username: alice
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("password"));
+}
+
+#[test]
+fn rejects_auth_user_with_both_password_sources() {
+    let yaml = r#"
+auth:
+  users:
+    - username: alice
+      password: one
+      password_env: SOME_ENV
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("exactly one"));
+}
+
+#[test]
+fn rejects_empty_auth_username() {
+    let yaml = r#"
+auth:
+  users:
+    - username: "   "
+      password: secret
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("username must not be empty"));
+}
+
+#[test]
+fn rejects_invalid_auth_realm() {
+    let yaml = r#"
+auth:
+  users:
+    - username: alice
+      password: secret
+server:
+  listeners:
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:3128"
+      auth:
+        mode: required
+        realm: "bad\"realm"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("realm"));
+}
