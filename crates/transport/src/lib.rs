@@ -222,19 +222,11 @@ where
     #[inline]
     pub async fn connect(&self, host: &HostAddress) -> Result<(Stream, HostAddress), Error> {
         if self.filter.filter_host_address(host) == FilterAction::Deny {
-            let hosts = Vec::from([host.clone()]);
-            return Err(Error::ConnectForbiddenHosts { hosts });
+            return Err(Error::ConnectForbiddenHosts { hosts: vec![host.clone()] });
         }
 
-        tracing::debug!("Try to connect remote host {host}");
         let host_addr = self.resolve(host).await?;
-        let stream = match self.connector.connect_addr(&host_addr).await {
-            Ok(stream) => stream,
-            Err(err) => {
-                tracing::error!("Failed to connect host: {host}, error: {err}");
-                return Err(err);
-            }
-        };
+        let stream = self.connect_socket_logged(&host_addr, host).await?;
         Ok((stream, host.clone()))
     }
 
@@ -250,15 +242,23 @@ where
             return Err(Error::ConnectForbiddenHosts { hosts: vec![(*addr).into()] });
         }
 
-        tracing::debug!("Try to connect remote host {}", addr);
-        let stream = match self.connector.connect_addr(addr).await {
-            Ok(stream) => stream,
-            Err(err) => {
-                tracing::error!("Failed to connect host: {}, error: {:?}", addr, err);
-                return Err(err);
-            }
-        };
+        let stream = self.connect_socket_logged(addr, addr).await?;
         Ok((stream, *addr))
+    }
+
+    async fn connect_socket_logged(
+        &self,
+        addr: &SocketAddr,
+        target: &(impl std::fmt::Display + Sync),
+    ) -> Result<Stream, Error> {
+        tracing::debug!("Try to connect remote host {target}");
+        match self.connector.connect_addr(addr).await {
+            Ok(stream) => Ok(stream),
+            Err(err) => {
+                tracing::error!("Failed to connect host: {target}, error: {err}");
+                Err(err)
+            }
+        }
     }
 
     /// Relays data between a client and a remote stream through the default
