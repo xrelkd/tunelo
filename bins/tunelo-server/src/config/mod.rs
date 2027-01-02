@@ -3,13 +3,16 @@ mod server;
 mod shutdown;
 mod upstream;
 
+#[cfg(test)]
+mod tests;
+
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 pub use tunelo_cli_common::logging::LogConfig;
 use tunelo_server::config as domain;
 
-pub use self::{listener::ListenerConfig, server::ServerSection, upstream::UpstreamConfig};
+pub use self::{server::ServerSection, upstream::UpstreamConfig};
 
 pub const DEFAULT_SERVER_YAML: &[u8] = include_bytes!("template/server.yaml");
 
@@ -44,10 +47,8 @@ impl Config {
         // listen conflict check
         let mut seen = std::collections::HashSet::new();
         for l in &self.server.listeners {
-            let addr = match l {
-                ListenerConfig::Socks(s) => s.listen,
-                ListenerConfig::Http(h) => h.listen,
-            };
+            l.validate()?;
+            let addr = l.listen();
             if !seen.insert(addr) {
                 return Err(format!("duplicate listen address: {addr}"));
             }
@@ -103,6 +104,3 @@ pub fn resolve_config_path(explicit: Option<&Path>) -> PathBuf {
         user_compat_path().unwrap_or(system)
     }
 }
-
-#[cfg(test)]
-mod tests;

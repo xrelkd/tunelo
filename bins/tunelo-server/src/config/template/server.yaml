@@ -39,6 +39,25 @@ server:
       kind: http
       listen: "127.0.0.1:3128"
 
+    # Mixed listener example (same port supports SOCKS4a/SOCKS5/HTTP proxy):
+    # - name: mixed-main
+    #   kind: mixed
+    #   listen: "127.0.0.1:7890"
+    #   protocols: ["socks4a", "socks5", "http"]
+    #
+    # You can open multiple listeners on different ports:
+    # - name: socks-alt
+    #   kind: socks
+    #   listen: "127.0.0.1:1081"
+    #   protocols: ["socks5"]
+    # - name: http-alt
+    #   kind: http
+    #   listen: "127.0.0.1:3129"
+    # - name: mixed-alt
+    #   kind: mixed
+    #   listen: "127.0.0.1:7001"
+    #   protocols: ["socks4a", "socks5", "http"]
+
 # upstream (optional, upstream proxy chain)
 #
 # Default (when upstream is not set):
@@ -60,4 +79,3 @@ server:
 #   chain:
 #     - "socks5://127.0.0.1:9001"
 #     - "http://127.0.0.1:9002"
-

@@ -82,3 +82,112 @@ server:
     let err = cfg.try_into_domain().unwrap_err();
     assert!(err.contains("duplicate listen address"));
 }
+
+#[test]
+fn mixed_listener_deserializes_and_maps_to_domain() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: mixed-main
+      kind: mixed
+      listen: "127.0.0.1:7890"
+      protocols: ["socks4a", "socks5", "http"]
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let domain = cfg.try_into_domain().unwrap();
+    assert_eq!(domain.listeners.len(), 1);
+    let l = &domain.listeners[0];
+    assert_eq!(l.name, "mixed-main");
+    assert_eq!(l.listen, "127.0.0.1:7890".parse().unwrap());
+    assert!(l.supports_socks4a());
+    assert!(l.supports_socks5());
+    assert!(l.supports_http());
+}
+
+#[test]
+fn allows_multiple_listeners_with_different_protocol_sets() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: socks-a
+      kind: socks
+      listen: "127.0.0.1:1080"
+      protocols: ["socks4a", "socks5"]
+    - name: socks-b
+      kind: socks
+      listen: "127.0.0.1:1081"
+      protocols: ["socks5"]
+    - name: socks-c
+      kind: socks
+      listen: "127.0.0.1:1082"
+      protocols: ["socks4a", "socks5"]
+    - name: http-a
+      kind: http
+      listen: "127.0.0.1:3128"
+    - name: http-b
+      kind: http
+      listen: "127.0.0.1:3129"
+    - name: mixed-a
+      kind: mixed
+      listen: "127.0.0.1:7000"
+      protocols: ["socks4a", "socks5", "http"]
+    - name: mixed-b
+      kind: mixed
+      listen: "127.0.0.1:7001"
+      protocols: ["socks4a", "socks5", "http"]
+    - name: mixed-c
+      kind: mixed
+      listen: "127.0.0.1:7003"
+      protocols: ["socks4a", "socks5", "http"]
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let domain = cfg.try_into_domain().unwrap();
+    assert_eq!(domain.listeners.len(), 8);
+}
+
+#[test]
+fn rejects_duplicate_listen_across_mixed_and_other_kinds() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: mixed-main
+      kind: mixed
+      listen: "127.0.0.1:7890"
+      protocols: ["socks4a", "socks5", "http"]
+    - name: http-main
+      kind: http
+      listen: "127.0.0.1:7890"
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("duplicate listen address"));
+}
+
+#[test]
+fn rejects_empty_mixed_protocols() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: mixed-main
+      kind: mixed
+      listen: "127.0.0.1:7890"
+      protocols: []
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("protocols must not be empty"));
+}
+
+#[test]
+fn rejects_http_protocol_in_socks_kind() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: socks-main
+      kind: socks
+      listen: "127.0.0.1:1080"
+      protocols: ["socks5", "http"]
+"#;
+    let err = serde_yaml::from_str::<Config>(yaml).unwrap_err().to_string();
+    assert!(err.contains("unknown variant") || err.contains("http"));
+}
