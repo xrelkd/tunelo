@@ -29,6 +29,9 @@ rustPlatform.buildRustPackage {
         --fish <($out/bin/$cmd completions fish) \
         --zsh  <($out/bin/$cmd completions zsh)
     done
+
+    install -Dm644 -t $out/share/doc/tunelo \
+      LICENSE LICENSE-MIT LICENSE-APACHE README.md
   '';
 
   meta = with lib; {

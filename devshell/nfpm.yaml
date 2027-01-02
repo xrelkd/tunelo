@@ -31,6 +31,14 @@ contents:
     dst: /usr/share/zsh/site-functions/_tunelo-server
   - src: ./usr/share/zsh/site-functions/_tunelo-checker
     dst: /usr/share/zsh/site-functions/_tunelo-checker
+  - src: ./usr/share/doc/tunelo/README.md
+    dst: /usr/share/doc/tunelo/README.md
+  - src: ./usr/share/doc/tunelo/LICENSE
+    dst: /usr/share/doc/tunelo/LICENSE
+  - src: ./usr/share/doc/tunelo/LICENSE-MIT
+    dst: /usr/share/doc/tunelo/LICENSE-MIT
+  - src: ./usr/share/doc/tunelo/LICENSE-APACHE
+    dst: /usr/share/doc/tunelo/LICENSE-APACHE
 
 overrides:
   deb:
