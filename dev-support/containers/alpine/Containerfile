@@ -21,8 +21,7 @@ RUN <<EOF
 set -eu
 
 # check if executable works in this container
-cargo build --locked --release --package tunelo-server
-cargo build --locked --release --package tunelo-checker
+cargo build --locked --release --package tunelo-server-bin --package tunelo-checker-bin
 EOF
 
 # This is the 2nd stage: a very small image where we copy the binaries.
