@@ -6,7 +6,7 @@ use tunelo_client::{ProxyClient, Route};
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Outbound upstream proxy chain: client -> proxy1 -> proxy2 -> target
     let hops: Vec<ProxyEndpoint> =
-        vec!["socks5://127.0.0.1:1080".parse()?, "http://127.0.0.1:8080".parse()?];
+        vec!["socks5://127.0.0.1:1080".parse()?, "http://127.0.0.1:3128".parse()?];
     let route = Route::try_new(hops)?;
     let client = ProxyClient::builder().build(route);
 
