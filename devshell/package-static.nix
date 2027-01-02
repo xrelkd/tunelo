@@ -4,6 +4,7 @@
   lib,
   rustPlatform,
   installShellFiles,
+  completions ? null,
 }:
 
 rustPlatform.buildRustPackage {
@@ -20,16 +21,27 @@ rustPlatform.buildRustPackage {
     installShellFiles
   ];
 
-  doCheck = false;
-
-  postInstall = ''
-    for cmd in tunelo-server tunelo-checker; do
-      installShellCompletion --cmd $cmd \
-        --bash <($out/bin/$cmd completions bash) \
-        --fish <($out/bin/$cmd completions fish) \
-        --zsh  <($out/bin/$cmd completions zsh)
-    done
-  '';
+  postInstall =
+    (
+      if completions != null then
+        ''
+          mkdir -p $out/share
+          cp -r --no-preserve=mode ${completions}/share/* $out/share/
+        ''
+      else
+        ''
+          for cmd in tunelo-server tunelo-checker; do
+            installShellCompletion --cmd $cmd \
+              --bash <($out/bin/$cmd completions bash) \
+              --fish <($out/bin/$cmd completions fish) \
+              --zsh  <($out/bin/$cmd completions zsh)
+          done
+        ''
+    )
+    + ''
+      install -Dm644 -t $out/share/doc/tunelo \
+        LICENSE LICENSE-MIT LICENSE-APACHE README.md
+    '';
 
   meta = with lib; {
     description = "Proxy server and client toolkit (statically linked)";

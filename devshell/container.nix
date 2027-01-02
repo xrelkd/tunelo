@@ -18,7 +18,10 @@ dockerTools.buildImage {
       tunelo
       bashInteractive
     ];
-    pathsToLink = [ "/bin" ];
+    pathsToLink = [
+      "/bin"
+      "/share/doc"
+    ];
   };
 
   config = {
