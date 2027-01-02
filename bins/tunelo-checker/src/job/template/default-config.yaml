@@ -7,7 +7,7 @@
 version: 1
 
 targets:
-  - http://127.0.0.1:8080
+  - http://127.0.0.1:3128
   # - socks5://127.0.0.1:1080
   # - file: ./proxies.txt
 
