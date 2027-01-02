@@ -102,22 +102,77 @@ server:
 # clients:
 #   Controls which incoming proxy clients (source peer IP addresses) are allowed
 #   to connect to this tunelo-server listener.
-#   Matchers: client IP address or CIDR only (e.g. 127.0.0.1, 192.168.1.0/24, ::1/128).
+#   Allowed matcher fields: ip, cidr
 #
 # destinations:
 #   Controls which target destinations (the host requested by the client) tunelo
 #   is allowed to connect/forward to.
-#   Matchers: destination domain, wildcard domain (*.example.com), IP, CIDR,
-#     port (port:25), or socket (127.0.0.1:8080, [::1]:8080).
+#   Allowed matcher fields: ip, cidr, port, socket, domain, domain_wildcard
 #   Destination filtering is applied to the requested destination before connect/resolve.
+#
+# Rule fields (set exactly one matcher field per rule):
+#   action: allow | deny          # required
+#   ip: "127.0.0.1"               # optional matcher (client/destination)
+#   cidr: "192.168.1.0/24"        # optional matcher (client/destination)
+#   port: 443                     # optional matcher (destination)
+#   socket: "127.0.0.1:8080"      # optional matcher (destination)
+#   domain: "localhost"           # optional matcher (destination, exact)
+#   domain_wildcard: "*.example.com" # optional matcher (destination, wildcard)
+#
+# Examples:
+# - action: allow
+#   ip: "127.0.0.1"
+# - action: allow
+#   cidr: "192.168.1.0/24"
+# - action: allow
+#   port: 443
+# - action: allow
+#   socket: "127.0.0.1:8080"
+# - action: deny
+#   domain: "localhost"
+# - action: deny
+#   domain_wildcard: "*.internal.example"
+#
+# Example (default deny; only allow ports 80/443, and still deny loopback targets):
+# acl:
+#   destinations:
+#     default: deny
+#     rules:
+#       - action: deny
+#         ip: 127.0.0.1
+#       - action: deny
+#         ip: "::1"
+#       - action: deny
+#         domain: localhost
+#       - action: allow
+#         port: 80
+#       - action: allow
+#         port: 443
 acl:
   clients:
     default: allow
     rules: []
+    # - action: allow
+    #   ip: 127.0.0.1
+    # - action: allow
+    #   cidr: 192.168.1.0/24
 
   destinations:
     default: allow
     rules:
-      - deny: 127.0.0.1
-      - deny: ::1
-      - deny: localhost
+      - action: deny
+        ip: 127.0.0.1
+      - action: deny
+        ip: "::1"
+      - action: deny
+        domain: localhost
+      # - action: deny
+      #   cidr: "127.0.0.0/8"
+      # - action: allow
+      #   port: 80
+      # - action: allow
+      #   port: 443
+      # - action: deny
+      #   socket: "10.0.0.1:8080"
+      # - action: deny
+      #   domain_wildcard: "*.internal.example"

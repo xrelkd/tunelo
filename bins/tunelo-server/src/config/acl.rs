@@ -1,6 +1,4 @@
-use std::fmt;
-
-use serde::{Deserialize, Serialize, de};
+use serde::{Deserialize, Serialize};
 use tunelo_filter::{AclFilter, AclMatcher, AclRule, FilterAction};
 use tunelo_server::config as domain;
 
@@ -14,6 +12,11 @@ pub struct AclConfig {
 }
 
 impl AclConfig {
+    /// Converts this config into the runtime ACL config.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when any ACL rule is invalid.
     pub fn try_into_domain(self) -> Result<domain::AclConfig, String> {
         Ok(domain::AclConfig {
             client: self.clients.try_into_domain()?,
@@ -38,7 +41,7 @@ impl Default for ClientAclConfig {
 }
 
 impl ClientAclConfig {
-    pub fn try_into_domain(self) -> Result<AclFilter, String> {
+    fn try_into_domain(self) -> Result<AclFilter, String> {
         let rules = self
             .rules
             .into_iter()
@@ -66,7 +69,7 @@ impl Default for DestinationAclConfig {
 }
 
 impl DestinationAclConfig {
-    pub fn try_into_domain(self) -> Result<AclFilter, String> {
+    fn try_into_domain(self) -> Result<AclFilter, String> {
         let rules = self
             .rules
             .into_iter()
@@ -92,84 +95,117 @@ impl From<AclActionConfig> for FilterAction {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum AclRuleConfig {
-    Allow(String),
-    Deny(String),
+#[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AclRuleConfig {
+    pub action: AclActionConfig,
+    #[serde(default)]
+    pub ip: Option<String>,
+    #[serde(default)]
+    pub cidr: Option<String>,
+    #[serde(default)]
+    pub port: Option<u16>,
+    #[serde(default)]
+    pub socket: Option<String>,
+    #[serde(default)]
+    pub domain: Option<String>,
+    #[serde(default)]
+    pub domain_wildcard: Option<String>,
 }
 
 impl AclRuleConfig {
     fn try_into_domain_client(self) -> Result<AclRule, String> {
-        let (action, value) = match self {
-            Self::Allow(value) => (FilterAction::Allow, value),
-            Self::Deny(value) => (FilterAction::Deny, value),
-        };
-        let matcher =
-            AclMatcher::parse_client(&value).map_err(|e| format!("acl.clients.rules: {e}"))?;
-        Ok(AclRule::new(action, matcher))
+        let action = self.action.into();
+        let matcher = self.into_matcher("acl.clients.rules")?;
+        match &matcher {
+            AclMatcher::Ip(_) | AclMatcher::Cidr(_) => Ok(AclRule::new(action, matcher)),
+            _ => Err("acl.clients.rules: client ACL rules support only `ip` or `cidr` matchers"
+                .to_owned()),
+        }
     }
 
     fn try_into_domain_destination(self) -> Result<AclRule, String> {
-        let (action, value) = match self {
-            Self::Allow(value) => (FilterAction::Allow, value),
-            Self::Deny(value) => (FilterAction::Deny, value),
-        };
-        let matcher = AclMatcher::parse_destination(&value)
-            .map_err(|e| format!("acl.destinations.rules: {e}"))?;
+        let action = self.action.into();
+        let matcher = self.into_matcher("acl.destinations.rules")?;
         Ok(AclRule::new(action, matcher))
     }
-}
 
-impl<'de> Deserialize<'de> for AclRuleConfig {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: de::Deserializer<'de>,
-    {
-        struct RuleVisitor;
-
-        impl<'de> de::Visitor<'de> for RuleVisitor {
-            type Value = AclRuleConfig;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a map with a single key `allow` or `deny`")
-            }
-
-            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-            where
-                A: de::MapAccess<'de>,
-            {
-                let key: String = map
-                    .next_key()?
-                    .ok_or_else(|| de::Error::custom("expected `allow` or `deny`"))?;
-                let value: String = map.next_value()?;
-                if map.next_key::<String>()?.is_some() {
-                    return Err(de::Error::custom("ACL rule must contain exactly one key"));
-                }
-                match key.as_str() {
-                    "allow" => Ok(AclRuleConfig::Allow(value)),
-                    "deny" => Ok(AclRuleConfig::Deny(value)),
-                    _ => Err(de::Error::custom(format!(
-                        "unknown ACL rule action `{key}`, expected `allow` or `deny`"
-                    ))),
-                }
-            }
+    fn into_matcher(self, ctx: &str) -> Result<AclMatcher, String> {
+        let mut count = 0usize;
+        if self.ip.is_some() {
+            count += 1;
+        }
+        if self.cidr.is_some() {
+            count += 1;
+        }
+        if self.port.is_some() {
+            count += 1;
+        }
+        if self.socket.is_some() {
+            count += 1;
+        }
+        if self.domain.is_some() {
+            count += 1;
+        }
+        if self.domain_wildcard.is_some() {
+            count += 1;
+        }
+        if count != 1 {
+            return Err(format!(
+                "{ctx}: rule must set exactly one matcher field (`ip`, `cidr`, `port`, `socket`, \
+                 `domain`, `domain_wildcard`)"
+            ));
         }
 
-        deserializer.deserialize_map(RuleVisitor)
+        if let Some(ip) = self.ip {
+            let ip = ip.parse().map_err(|_| format!("{ctx}: invalid ip `{ip}`"))?;
+            return Ok(AclMatcher::Ip(ip));
+        }
+        if let Some(cidr) = self.cidr {
+            let cidr = cidr.parse().map_err(|e: String| format!("{ctx}: {e}"))?;
+            return Ok(AclMatcher::Cidr(cidr));
+        }
+        if let Some(port) = self.port {
+            if port == 0 {
+                return Err(format!("{ctx}: port must be > 0"));
+            }
+            return Ok(AclMatcher::Port(port));
+        }
+        if let Some(socket) = self.socket {
+            let socket = socket.parse().map_err(|_| format!("{ctx}: invalid socket `{socket}`"))?;
+            return Ok(AclMatcher::Socket(socket));
+        }
+        if let Some(domain) = self.domain {
+            let domain = normalize_domain(&domain);
+            validate_domain_like(&domain, &domain, ctx)?;
+            return Ok(AclMatcher::Domain(domain));
+        }
+        if let Some(domain_wildcard) = self.domain_wildcard {
+            let raw = domain_wildcard;
+            let suffix = raw.strip_prefix("*.").unwrap_or(&raw);
+            let suffix = normalize_domain(suffix);
+            if suffix.is_empty() {
+                return Err(format!("{ctx}: invalid domain_wildcard `{raw}`"));
+            }
+            validate_domain_like(&suffix, &raw, ctx)?;
+            return Ok(AclMatcher::DomainWildcard(suffix));
+        }
+
+        Err(format!("{ctx}: rule must set exactly one matcher field"))
     }
 }
 
-impl Serialize for AclRuleConfig {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
+fn normalize_domain(value: &str) -> String {
+    value.trim().trim_end_matches('.').to_ascii_lowercase()
+}
+
+fn validate_domain_like(domain: &str, original: &str, ctx: &str) -> Result<(), String> {
+    if domain.is_empty()
+        || domain.contains('/')
+        || domain.contains(':')
+        || domain.chars().any(char::is_whitespace)
     {
-        use serde::ser::SerializeMap;
-        let mut map = serializer.serialize_map(Some(1))?;
-        match self {
-            Self::Allow(value) => map.serialize_entry("allow", value)?,
-            Self::Deny(value) => map.serialize_entry("deny", value)?,
-        }
-        map.end()
+        return Err(format!("{ctx}: invalid domain `{original}`"));
     }
+    Ok(())
 }

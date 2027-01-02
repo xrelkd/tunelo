@@ -283,15 +283,21 @@ acl:
   clients:
     default: deny
     rules:
-      - allow: 127.0.0.1/32
-      - allow: 192.168.1.0/24
+      - action: allow
+        cidr: 127.0.0.1/32
+      - action: allow
+        cidr: 192.168.1.0/24
   destinations:
     default: allow
     rules:
-      - deny: 127.0.0.0/8
-      - deny: localhost
-      - deny: "*.internal.example"
-      - deny: "port:25"
+      - action: deny
+        cidr: 127.0.0.0/8
+      - action: deny
+        domain: localhost
+      - action: deny
+        domain_wildcard: "*.internal.example"
+      - action: deny
+        port: 25
 "#;
     let cfg: Config = serde_yaml::from_str(yaml).unwrap();
     let domain = cfg.try_into_domain().unwrap();
@@ -348,7 +354,7 @@ acl:
 }
 
 #[test]
-fn acl_rejects_invalid_client_cidr() {
+fn acl_rejects_invalid_client_matcher() {
     let yaml = r#"
 server:
   listeners:
@@ -359,7 +365,8 @@ acl:
   clients:
     default: deny
     rules:
-      - allow: "not-an-ip"
+      - action: allow
+        cidr: "not-an-ip"
 "#;
     let cfg: Config = serde_yaml::from_str(yaml).unwrap();
     let err = cfg.try_into_domain().unwrap_err();
@@ -377,11 +384,32 @@ server:
 acl:
   destinations:
     rules:
-      - deny: "port:not-a-port"
+      - action: deny
+        socket: "not-a-socket"
 "#;
     let cfg: Config = serde_yaml::from_str(yaml).unwrap();
     let err = cfg.try_into_domain().unwrap_err();
     assert!(err.contains("acl.destinations.rules"));
+}
+
+#[test]
+fn acl_rejects_rule_with_multiple_matchers() {
+    let yaml = r#"
+server:
+  listeners:
+    - name: s
+      kind: socks
+      listen: "127.0.0.1:1080"
+acl:
+  destinations:
+    rules:
+      - action: allow
+        port: 80
+        domain: example.com
+"#;
+    let cfg: Config = serde_yaml::from_str(yaml).unwrap();
+    let err = cfg.try_into_domain().unwrap_err();
+    assert!(err.contains("exactly one matcher field"));
 }
 
 #[test]
