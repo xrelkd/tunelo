@@ -76,14 +76,17 @@ where
     where
         ClientStream: Unpin + AsyncRead + AsyncWrite,
     {
-        let mut b = [0u8; 1];
-        let n =
-            stream.read(&mut b).await.context(inbound::error::DetectProtocolSnafu { peer_addr })?;
-        if n == 0 {
-            return inbound::error::EmptyConnectionSnafu { peer_addr }.fail();
-        }
-
-        let byte = b[0];
+        let byte = {
+            let mut buffer = [0u8; 1];
+            let received_bytes = stream
+                .read(&mut buffer)
+                .await
+                .context(inbound::error::DetectProtocolSnafu { peer_addr })?;
+            if received_bytes == 0 {
+                return inbound::error::EmptyConnectionSnafu { peer_addr }.fail();
+            }
+            buffer[0]
+        };
         match byte {
             0x04 => {
                 let Some(service) = &self.socks_v4 else {
