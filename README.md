@@ -375,4 +375,9 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and fo
 
 ## License
 
-Licensed under [MIT](LICENSE).
+Licensed under either of:
+
+- [Apache License, Version 2.0](LICENSE-APACHE)
+- [MIT License](LICENSE-MIT)
+
+at your option.
