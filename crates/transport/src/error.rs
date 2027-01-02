@@ -13,6 +13,9 @@ pub enum Error {
     #[snafu(display("Could not connect remote server {}, error: {}", host, source))]
     ConnectRemoteServer { host: HostAddress, source: std::io::Error },
 
+    #[snafu(display("Could not connect remote server {host} within {timeout_ms}ms"))]
+    ConnectRemoteServerTimeout { host: HostAddress, timeout_ms: u64 },
+
     #[snafu(display("Could not connect proxy server, error: {}", source))]
     ConnectProxyServer { source: client::Error },
 
@@ -30,4 +33,7 @@ pub enum Error {
 
     #[snafu(display("Relay I/O error: {source}"))]
     RelayIo { source: std::io::Error },
+
+    #[snafu(display("Relay idle timeout after {timeout_ms}ms"))]
+    RelayIdleTimeout { timeout_ms: u64 },
 }

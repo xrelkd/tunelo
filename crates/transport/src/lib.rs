@@ -9,6 +9,7 @@ use std::{
     net::{IpAddr, SocketAddr},
     path::Path,
     sync::Arc,
+    time::Duration,
 };
 
 use futures::FutureExt;
@@ -36,6 +37,8 @@ pub struct Transport<Stream> {
     resolver: Arc<dyn Resolver>,
     connector: Arc<dyn Connector<Stream = Stream, Error = Error>>,
     filter: Arc<dyn HostFilter>,
+    connect_timeout: Option<Duration>,
+    idle_timeout: Option<Duration>,
 }
 
 impl<Stream> Transport<Stream>
@@ -48,7 +51,25 @@ where
         connector: Arc<dyn Connector<Stream = Stream, Error = Error>>,
         filter: Arc<dyn HostFilter>,
     ) -> Self {
-        Self { metrics: TransportMetrics::new(), resolver, connector, filter }
+        Self {
+            metrics: TransportMetrics::new(),
+            resolver,
+            connector,
+            filter,
+            connect_timeout: None,
+            idle_timeout: None,
+        }
+    }
+
+    #[must_use]
+    pub const fn with_timeouts(
+        mut self,
+        connect_timeout: Option<Duration>,
+        idle_timeout: Option<Duration>,
+    ) -> Self {
+        self.connect_timeout = connect_timeout;
+        self.idle_timeout = idle_timeout;
+        self
     }
 }
 
@@ -94,7 +115,7 @@ impl Transport<File> {
         );
 
         let resolver = Arc::new(DummyResolver);
-        Self { metrics, resolver, connector, filter }
+        Self { metrics, resolver, connector, filter, connect_timeout: None, idle_timeout: None }
     }
 
     #[inline]
@@ -136,7 +157,7 @@ impl Transport<TcpStream> {
             }),
         );
 
-        Self { metrics, resolver, connector, filter }
+        Self { metrics, resolver, connector, filter, connect_timeout: None, idle_timeout: None }
     }
 
     /// Creates a new `Transport` via proxy.
@@ -158,7 +179,7 @@ impl Transport<TcpStream> {
         }
 
         let connector = Arc::new(ProxyConnector::new(route));
-        Ok(Self { metrics, resolver, connector, filter })
+        Ok(Self { metrics, resolver, connector, filter, connect_timeout: None, idle_timeout: None })
     }
 }
 
@@ -252,7 +273,23 @@ where
         target: &(impl std::fmt::Display + Sync),
     ) -> Result<Stream, Error> {
         tracing::debug!("Try to connect remote host {target}");
-        match self.connector.connect_addr(addr).await {
+        let connect_fut = self.connector.connect_addr(addr);
+        let result = if let Some(timeout) = self.connect_timeout {
+            match tokio::time::timeout(timeout, connect_fut).await {
+                Ok(res) => res,
+                Err(_elapsed) => {
+                    tracing::warn!(%target, timeout_ms = duration_millis_u64(timeout), "connect timeout");
+                    Err(Error::ConnectRemoteServerTimeout {
+                        host: HostAddress::from(*addr),
+                        timeout_ms: duration_millis_u64(timeout),
+                    })
+                }
+            }
+        } else {
+            connect_fut.await
+        };
+
+        match result {
             Ok(stream) => Ok(stream),
             Err(err) => {
                 tracing::error!("Failed to connect host: {target}, error: {err}");
@@ -281,10 +318,29 @@ where
         let (_remote_counter, _prev_count) = self.metrics.count_remote();
         let (_relay_counter, _prev_count) = self.metrics.count_relay();
 
-        let (client_to_upstream, upstream_to_client) =
+        let relay_result = if let Some(idle_timeout) = self.idle_timeout {
+            match relay::relay_with_idle_timeout(&mut client, &mut remote, idle_timeout).await {
+                Ok(report) => Ok(report),
+                Err(relay::RelayError::IdleTimeout { timeout, report }) => {
+                    tracing::warn!(
+                        timeout_ms = duration_millis_u64(timeout),
+                        client_to_upstream = report.client_to_upstream,
+                        upstream_to_client = report.upstream_to_client,
+                        "relay idle timeout"
+                    );
+                    Err(Error::RelayIdleTimeout { timeout_ms: duration_millis_u64(timeout) })
+                }
+                Err(relay::RelayError::Io { source, .. }) => Err(Error::RelayIo { source }),
+            }
+        } else {
             tokio::io::copy_bidirectional(&mut client, &mut remote)
                 .await
-                .map_err(|source| Error::RelayIo { source })?;
+                .map(|(client_to_upstream, upstream_to_client)| RelayReport {
+                    client_to_upstream,
+                    upstream_to_client,
+                })
+                .map_err(|source| Error::RelayIo { source })
+        };
 
         if let Some(on_finished) = on_finished {
             on_finished();
@@ -293,8 +349,12 @@ where
         drop(client.shutdown().await);
         drop(remote.shutdown().await);
 
-        Ok(RelayReport { client_to_upstream, upstream_to_client })
+        relay_result
     }
+}
+
+fn duration_millis_u64(duration: Duration) -> u64 {
+    u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
 
 #[cfg(test)]
