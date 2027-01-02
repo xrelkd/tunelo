@@ -23,10 +23,10 @@ pub enum Error {
     ConnectForbiddenHosts { hosts: Vec<HostAddress> },
 
     #[snafu(display("Could not initialize hickory resolver, error: {}", source))]
-    InitializeHickoryResolver { source: hickory_resolver::error::ResolveError },
+    InitializeHickoryResolver { source: Box<hickory_resolver::net::NetError> },
 
     #[snafu(display("Could not resolve domain name via hickory resolver, error: {}", source))]
-    LookupHickoryResolver { source: hickory_resolver::error::ResolveError },
+    LookupHickoryResolver { source: Box<hickory_resolver::net::NetError> },
 
     #[snafu(display("Relay I/O error: {source}"))]
     RelayIo { source: std::io::Error },

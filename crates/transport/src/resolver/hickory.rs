@@ -1,7 +1,8 @@
 use futures::FutureExt;
 use hickory_resolver::{
-    TokioAsyncResolver,
-    config::{ResolverConfig, ResolverOpts},
+    TokioResolver,
+    config::{GOOGLE, ResolverConfig, ResolverOpts},
+    net::runtime::TokioRuntimeProvider,
 };
 use snafu::ResultExt;
 
@@ -12,7 +13,7 @@ use crate::{
 
 #[derive(Clone)]
 pub struct HickoryResolver {
-    resolver: TokioAsyncResolver,
+    resolver: TokioResolver,
 }
 
 impl HickoryResolver {
@@ -25,7 +26,11 @@ impl HickoryResolver {
         resolver_config: ResolverConfig,
         resolver_opts: ResolverOpts,
     ) -> Result<Self, Error> {
-        let resolver = TokioAsyncResolver::tokio(resolver_config, resolver_opts);
+        let mut builder =
+            TokioResolver::builder_with_config(resolver_config, TokioRuntimeProvider::default());
+        *builder.options_mut() = resolver_opts;
+        let resolver =
+            builder.build().map_err(Box::new).context(error::InitializeHickoryResolverSnafu)?;
         Ok(Self { resolver })
     }
 
@@ -35,7 +40,14 @@ impl HickoryResolver {
     ///
     /// Returns an error if the resolver cannot be initialized.
     pub fn new_default() -> Result<Self, Error> {
-        Self::new(ResolverConfig::default(), ResolverOpts::default())
+        let resolver = TokioResolver::builder_with_config(
+            ResolverConfig::udp_and_tcp(&GOOGLE),
+            TokioRuntimeProvider::default(),
+        )
+        .build()
+        .map_err(Box::new)
+        .context(error::InitializeHickoryResolverSnafu)?;
+        Ok(Self { resolver })
     }
 
     /// Creates a new `HickoryResolver` from system configuration.
@@ -45,9 +57,13 @@ impl HickoryResolver {
     /// Returns an error if the resolver cannot be initialized from system
     /// config.
     pub fn from_system_conf() -> Result<Self, Error> {
-        TokioAsyncResolver::tokio_from_system_conf()
-            .map(|resolver| Self { resolver })
-            .context(error::InitializeHickoryResolverSnafu)
+        let resolver = TokioResolver::builder_tokio()
+            .map_err(Box::new)
+            .context(error::InitializeHickoryResolverSnafu)?
+            .build()
+            .map_err(Box::new)
+            .context(error::InitializeHickoryResolverSnafu)?;
+        Ok(Self { resolver })
     }
 }
 
@@ -57,8 +73,11 @@ impl Resolver for HickoryResolver {
         let resolver = self.resolver.clone();
 
         async move {
-            let response =
-                resolver.lookup_ip(host).await.context(error::LookupHickoryResolverSnafu)?;
+            let response = resolver
+                .lookup_ip(host)
+                .await
+                .map_err(Box::new)
+                .context(error::LookupHickoryResolverSnafu)?;
 
             Ok(response.iter().collect())
         }
