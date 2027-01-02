@@ -1,6 +1,6 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use super::*;
+use super::{InboundProtocol, ListenerConfig};
 
 fn listener(protocols: Vec<InboundProtocol>) -> ListenerConfig {
     ListenerConfig {

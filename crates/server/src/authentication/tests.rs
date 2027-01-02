@@ -1,6 +1,6 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use super::*;
+use super::{Authentication, AuthenticationManager, AuthenticationMethod};
 
 #[test]
 fn default_manager_supports_no_authentication() {
