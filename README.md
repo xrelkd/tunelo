@@ -10,7 +10,6 @@
   <a href="https://github.com/xrelkd/tunelo/actions/workflows/nix.yaml"><img src="https://github.com/xrelkd/tunelo/actions/workflows/nix.yaml/badge.svg" alt="Nix Flakes"></a>
   <a href="https://github.com/xrelkd/tunelo/actions/workflows/lints.yaml"><img src="https://github.com/xrelkd/tunelo/actions/workflows/lints.yaml/badge.svg" alt="Lint"></a>
   <a href="https://github.com/xrelkd/tunelo/actions/workflows/release.yaml"><img src="https://github.com/xrelkd/tunelo/actions/workflows/release.yaml/badge.svg" alt="Release"></a>
-  <a href="https://github.com/xrelkd/tunelo/blob/main/LICENSE"><img alt="GitHub License" src="https://img.shields.io/github/license/xrelkd/tunelo"></a>
 </p>
 
 **[Features](#features) | [Quick Start](#quick-start) | [Installation](#installation) | [Usage](#usage) | [Command Line Interface](#command-line-interface) | [Configuration](#configuration) | [Development](#development) | [Contributing](#contributing)**
