@@ -3,8 +3,6 @@
   version,
   lib,
   rustPlatform,
-  ffmpeg,
-  curl,
   installShellFiles,
   completions ? null,
 }:
@@ -21,8 +19,6 @@ rustPlatform.buildRustPackage {
 
   nativeBuildInputs = [
     installShellFiles
-    ffmpeg
-    curl
   ];
 
   postInstall =

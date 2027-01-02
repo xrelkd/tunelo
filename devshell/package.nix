@@ -5,6 +5,8 @@
   stdenv,
   rustPlatform,
   installShellFiles,
+  ffmpeg,
+  curl,
   darwin,
   completions ? null,
 }:
@@ -17,7 +19,11 @@ rustPlatform.buildRustPackage {
 
   cargoLock.lockFile = ../Cargo.lock;
 
-  nativeBuildInputs = [ installShellFiles ];
+  nativeBuildInputs = [
+    installShellFiles
+    ffmpeg
+    curl
+  ];
 
   buildInputs = lib.optionals stdenv.hostPlatform.isDarwin [
     darwin.apple_sdk.frameworks.Security
@@ -45,8 +51,6 @@ rustPlatform.buildRustPackage {
       install -Dm644 -t $out/share/doc/tunelo \
         LICENSE LICENSE-MIT LICENSE-APACHE README.md
     '';
-
-  doCheck = false;
 
   meta = with lib; {
     description = "Proxy server that supports SOCKS4a, SOCKS5 and HTTP tunnel";
