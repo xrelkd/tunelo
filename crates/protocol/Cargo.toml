@@ -1,0 +1,32 @@
+[package]
+name                   = "tunelo-protocol"
+description            = "Tunelo proxy protocol implementations"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+repository.workspace   = true
+readme.workspace       = true
+license.workspace      = true
+categories.workspace   = true
+keywords.workspace     = true
+
+[dependencies]
+tracing = { workspace = true }
+
+tokio = { workspace = true, features = ["io-util"] }
+
+byteorder = { workspace = true }
+bytes     = { workspace = true }
+http      = { workspace = true }
+httparse  = { workspace = true }
+snafu     = { workspace = true }
+url       = { workspace = true }
+
+tunelo-base = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

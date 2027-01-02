@@ -1,0 +1,44 @@
+[package]
+name                   = "tunelo-transport"
+description            = "Tunelo transport, resolver, and connector primitives"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+repository.workspace   = true
+readme.workspace       = true
+license.workspace      = true
+categories.workspace   = true
+keywords.workspace     = true
+
+[dependencies]
+tracing = { workspace = true }
+
+futures = { workspace = true }
+tokio = { workspace = true, features = [
+  "fs",
+  "io-util",
+  "net",
+  "sync",
+  "time",
+] }
+
+hickory-resolver = { workspace = true }
+
+snafu = { workspace = true }
+
+tunelo-base   = { workspace = true }
+tunelo-client = { workspace = true }
+tunelo-filter = { workspace = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = [
+  "macros",
+  "rt-multi-thread",
+  "io-util",
+  "net",
+  "time",
+] }

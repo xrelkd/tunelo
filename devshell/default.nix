@@ -46,6 +46,13 @@ pkgs.mkShell {
     shfmt
     prettier
     shellcheck
+
+    # Integration test tools (tests/):
+    # - curl: verifies HTTP/SOCKS proxy behavior via external client (`curl --proxy ...`).
+    # - ffmpeg: provides ffmpeg/ffprobe for optional HLS streaming tests (generate/inspect media fixtures).
+    # Note: keep these in devshell only; do NOT add to package/runtime build inputs.
+    curl
+    ffmpeg
   ];
 
   shellHook = ''

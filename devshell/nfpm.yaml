@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=https://nfpm.goreleaser.com/schema.json
+
+name: "@NAME@"
+arch: "@ARCH@"
+platform: "linux"
+version: "@VERSION@"
+section: "net"
+priority: "optional"
+maintainer: "xrelkd"
+description: |
+  Tunelo - Proxy server and client toolkit.
+  Statically linked binary.
+vendor: "Tunelo"
+homepage: "https://github.com/xrelkd/tunelo"
+license: "MIT OR Apache-2.0"
+
+contents:
+  - src: ./usr/bin/tunelo-server
+    dst: /usr/bin/tunelo-server
+  - src: ./usr/bin/tunelo-checker
+    dst: /usr/bin/tunelo-checker
+  - src: ./usr/share/bash-completion/completions/tunelo-server.bash
+    dst: /usr/share/bash-completion/completions/tunelo-server.bash
+  - src: ./usr/share/bash-completion/completions/tunelo-checker.bash
+    dst: /usr/share/bash-completion/completions/tunelo-checker.bash
+  - src: ./usr/share/fish/vendor_completions.d/tunelo-server.fish
+    dst: /usr/share/fish/vendor_completions.d/tunelo-server.fish
+  - src: ./usr/share/fish/vendor_completions.d/tunelo-checker.fish
+    dst: /usr/share/fish/vendor_completions.d/tunelo-checker.fish
+  - src: ./usr/share/zsh/site-functions/_tunelo-server
+    dst: /usr/share/zsh/site-functions/_tunelo-server
+  - src: ./usr/share/zsh/site-functions/_tunelo-checker
+    dst: /usr/share/zsh/site-functions/_tunelo-checker
+  - src: ./usr/share/doc/tunelo/README.md
+    dst: /usr/share/doc/tunelo/README.md
+  - src: ./usr/share/doc/tunelo/LICENSE
+    dst: /usr/share/doc/tunelo/LICENSE
+  - src: ./usr/share/doc/tunelo/LICENSE-MIT
+    dst: /usr/share/doc/tunelo/LICENSE-MIT
+  - src: ./usr/share/doc/tunelo/LICENSE-APACHE
+    dst: /usr/share/doc/tunelo/LICENSE-APACHE
+
+overrides:
+  deb:
+    depends:
+      - bash-completion
+  rpm:
+    depends:
+      - bash-completion
+  archlinux:
+    depends:
+      - bash-completion
+  apk:
+    depends:
+      - bash-completion

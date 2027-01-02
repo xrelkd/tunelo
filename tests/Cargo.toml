@@ -1,0 +1,37 @@
+[package]
+name                   = "tunelo-integration-tests"
+description            = "Integration tests for tunelo"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+repository.workspace   = true
+readme.workspace       = true
+license.workspace      = true
+categories.workspace   = true
+keywords.workspace     = true
+publish                = false
+
+[dependencies]
+tokio = { workspace = true, features = [
+  "macros",
+  "rt-multi-thread",
+  "time",
+  "net",
+  "io-util",
+  "fs",
+] }
+
+httparse = { workspace = true }
+
+tunelo-base     = { workspace = true }
+tunelo-client   = { workspace = true }
+tunelo-protocol = { workspace = true }
+tunelo-server   = { workspace = true }
+
+[dev-dependencies]
+url            = { workspace = true }
+tunelo-checker = { workspace = true }
+
+[lints]
+workspace = true

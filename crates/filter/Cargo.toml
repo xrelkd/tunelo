@@ -1,0 +1,18 @@
+[package]
+name                   = "tunelo-filter"
+description            = "Tunelo host filtering primitives"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+repository.workspace   = true
+readme.workspace       = true
+license.workspace      = true
+categories.workspace   = true
+keywords.workspace     = true
+
+[dependencies]
+tunelo-base = { workspace = true }
+
+[lints]
+workspace = true
