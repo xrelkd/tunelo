@@ -1,15 +1,12 @@
 use std::{
-    marker::PhantomData,
     net::{Ipv4Addr, SocketAddr, SocketAddrV4},
     sync::Arc,
 };
 
-use snafu::ResultExt;
-use tokio::{
-    io::{AsyncRead, AsyncWrite, AsyncWriteExt},
-    sync::Mutex,
-};
+use snafu::ResultExt as _;
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tunelo_base::HostAddress;
+use tunelo_filter::{AclFilter, FilterAction};
 use tunelo_protocol::socks::v4::{Command, Reply, Request};
 use tunelo_transport::Transport;
 
@@ -19,37 +16,37 @@ use crate::{
 };
 
 /// SOCKS4/4a CONNECT-only inbound handler.
-pub struct Handler<ClientStream, TransportStream> {
+pub struct Handler<TransportStream> {
     transport: Arc<Transport<TransportStream>>,
-    _authentication_manager: Arc<Mutex<AuthenticationManager>>,
-    _phantom: PhantomData<ClientStream>,
+    _authentication_manager: Arc<AuthenticationManager>,
+    destination_acl: AclFilter,
 }
 
-impl<ClientStream, TransportStream> Handler<ClientStream, TransportStream>
+impl<TransportStream> Handler<TransportStream>
 where
-    ClientStream: Unpin + AsyncRead + AsyncWrite,
     TransportStream: Unpin + AsyncRead + AsyncWrite,
 {
+    #[must_use]
     pub const fn new(
         transport: Arc<Transport<TransportStream>>,
-        authentication_manager: Arc<Mutex<AuthenticationManager>>,
+        authentication_manager: Arc<AuthenticationManager>,
+        destination_acl: AclFilter,
     ) -> Self {
-        Self { transport, _authentication_manager: authentication_manager, _phantom: PhantomData }
+        Self { transport, _authentication_manager: authentication_manager, destination_acl }
     }
 
     /// Handles a SOCKS4 connection request.
     ///
     /// # Errors
     /// Returns an error if request parsing or upstream connect/relay fails.
-    #[expect(
-        clippy::future_not_send,
-        reason = "Handler is designed for single-threaded execution; stream is not Send"
-    )]
-    pub async fn handle(
+    pub async fn handle<ClientStream>(
         &self,
         mut stream: ClientStream,
         peer_addr: SocketAddr,
-    ) -> Result<(), Error> {
+    ) -> Result<(), Error>
+    where
+        ClientStream: Unpin + AsyncRead + AsyncWrite,
+    {
         tracing::info!("Receive request from {peer_addr}");
 
         let request =
@@ -58,6 +55,20 @@ where
         match request.command {
             Command::TcpConnect => {
                 let remote_host = request.destination_socket.as_ref();
+
+                if self.destination_acl.check_host_address(remote_host) == FilterAction::Deny {
+                    tracing::warn!(
+                        peer = %peer_addr,
+                        host = %remote_host,
+                        reason = "destination_filter",
+                        "destination denied"
+                    );
+                    let reply = Reply::rejected(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0));
+                    let _unused =
+                        stream.write(&reply.into_bytes()).await.context(error::WriteStreamSnafu)?;
+                    stream.shutdown().await.context(error::ShutdownSnafu)?;
+                    return Err(Error::DestinationDenied { host: remote_host.clone() });
+                }
 
                 let (remote_socket, remote_addr) = match self.transport.connect(remote_host).await {
                     Ok((socket, addr)) => {

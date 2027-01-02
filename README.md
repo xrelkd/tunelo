@@ -10,7 +10,6 @@
   <a href="https://github.com/xrelkd/tunelo/actions/workflows/nix.yaml"><img src="https://github.com/xrelkd/tunelo/actions/workflows/nix.yaml/badge.svg" alt="Nix Flakes"></a>
   <a href="https://github.com/xrelkd/tunelo/actions/workflows/lints.yaml"><img src="https://github.com/xrelkd/tunelo/actions/workflows/lints.yaml/badge.svg" alt="Lint"></a>
   <a href="https://github.com/xrelkd/tunelo/actions/workflows/release.yaml"><img src="https://github.com/xrelkd/tunelo/actions/workflows/release.yaml/badge.svg" alt="Release"></a>
-  <a href="https://github.com/xrelkd/tunelo/blob/main/LICENSE"><img alt="GitHub License" src="https://img.shields.io/github/license/xrelkd/tunelo"></a>
 </p>
 
 **[Features](#features) | [Quick Start](#quick-start) | [Installation](#installation) | [Usage](#usage) | [Command Line Interface](#command-line-interface) | [Configuration](#configuration) | [Development](#development) | [Contributing](#contributing)**
@@ -38,12 +37,17 @@
 - [x] **`tunelo-server`**: proxy server daemon with multiple inbound listeners
   - SOCKS listener (`socks4a`, `socks5`; CONNECT command)
   - HTTP proxy listener
+  - Mixed listener (`socks4a`/`socks5`/`http` on the same port)
+  - Inbound proxy authentication (per-listener): SOCKS5 username/password and HTTP `Proxy-Authorization: Basic` (`407` on missing/invalid credentials)
   - Optional upstream proxy chain (e.g. `socks5://...`, `http://...`)
+  - ACL: client access control (source IP/CIDR) and destination filtering (domain/IP/CIDR/port/socket rules)
+  - Connection limiter: global / per-listener max connections, connect/idle timeouts
   - Graceful shutdown with configurable drain timeout
 - [x] **`tunelo-checker`**: CLI for checking proxy targets
   - TCP connect probe (`--tcp-connect`)
   - TCP-through-proxy probe (`--tcp-dest <host:port>`)
   - HTTP-through-proxy probe (`--http-url <url>`, method/expected status configurable)
+  - Supports authenticated proxy targets (`socks5://user:pass@host:port`, `http://user:pass@host:port`)
   - Job files
   - Output formats: `table`, `json`, `jsonl`
 
@@ -182,9 +186,14 @@ Commands:
   help         Print this message or the help of the given subcommand(s)
 
 Options:
-  -c, --config <CONFIG>  [env: TUNELO_SERVER_CONFIG=]
-  -h, --help             Print help
-  -V, --version          Print version
+  -c, --config <CONFIG>              [env: TUNELO_SERVER_CONFIG=]
+      --log-level <LOG_LEVEL>        Override log level/filter (e.g. "info", "debug", "tunelo_server=debug") [env: TUNELO_SERVER_LOG_LEVEL=]
+      --log-file <LOG_FILE>          Override log file path (append mode) [env: TUNELO_SERVER_LOG_FILE=]
+      --log-journald <LOG_JOURNALD>  Override journald log output (true/false) [env: TUNELO_SERVER_LOG_JOURNALD=] [possible values: true, false]
+      --log-stdout <LOG_STDOUT>      Override stdout log output (true/false) [env: TUNELO_SERVER_LOG_STDOUT=] [possible values: true, false]
+      --log-stderr <LOG_STDERR>      Override stderr log output (true/false) [env: TUNELO_SERVER_LOG_STDERR=] [possible values: true, false]
+  -h, --help                         Print help
+  -V, --version                      Print version
 ```
 
 </details>
@@ -208,8 +217,13 @@ Commands:
   help     Print this message or the help of the given subcommand(s)
 
 Options:
-  -c, --config <CONFIG>  [env: TUNELO_SERVER_CONFIG=]
-  -h, --help             Print help
+  -c, --config <CONFIG>              [env: TUNELO_SERVER_CONFIG=]
+      --log-level <LOG_LEVEL>        Override log level/filter (e.g. "info", "debug", "tunelo_server=debug") [env: TUNELO_SERVER_LOG_LEVEL=]
+      --log-file <LOG_FILE>          Override log file path (append mode) [env: TUNELO_SERVER_LOG_FILE=]
+      --log-journald <LOG_JOURNALD>  Override journald log output (true/false) [env: TUNELO_SERVER_LOG_JOURNALD=] [possible values: true, false]
+      --log-stdout <LOG_STDOUT>      Override stdout log output (true/false) [env: TUNELO_SERVER_LOG_STDOUT=] [possible values: true, false]
+      --log-stderr <LOG_STDERR>      Override stderr log output (true/false) [env: TUNELO_SERVER_LOG_STDERR=] [possible values: true, false]
+  -h, --help                         Print help
 ```
 
 </details>
@@ -317,6 +331,18 @@ server:
     # Graceful drain timeout for in-flight connections.
     drain_timeout_ms: 30000
 
+  limits:
+    # Maximum number of active proxied connections (global).
+    max_connections: 1024
+    # Optional per-listener active-connection cap. Omit for no per-listener cap.
+    # max_connections_per_listener: 512
+
+  timeouts:
+    # Max time to establish an outbound (direct or upstream-proxy) connection.
+    connect_timeout_ms: 10000
+    # Close a relayed tunnel when no data flows in either direction for this long.
+    idle_timeout_ms: 300000
+
   listeners:
     - name: socks-main
       kind: socks
@@ -329,6 +355,48 @@ server:
       kind: http
       listen: "127.0.0.1:3128"
 
+    # Mixed listener example (same port supports SOCKS4a/SOCKS5/HTTP proxy):
+    # - name: mixed-main
+    #   kind: mixed
+    #   listen: "127.0.0.1:7890"
+    #   protocols: ["socks4a", "socks5", "http"]
+    #
+    # You can open multiple listeners on different ports:
+    # - name: socks-alt
+    #   kind: socks
+    #   listen: "127.0.0.1:1081"
+    #   protocols: ["socks5"]
+    # - name: http-alt
+    #   kind: http
+    #   listen: "127.0.0.1:3129"
+    # - name: mixed-alt
+    #   kind: mixed
+    #   listen: "127.0.0.1:7001"
+    #   protocols: ["socks4a", "socks5", "http"]
+
+# auth (optional, proxy authentication)
+#
+# Configure shared credentials here and enable auth per listener.
+# When auth is omitted, no authentication is required (default).
+#
+# auth:
+#   users:
+#     - username: alice
+#       password_env: TUNELO_AUTH_ALICE_PASSWORD
+#     # - username: bob
+#     #   password: "plain-text-password"   # supported, but prefer password_env
+#
+# To require auth on a listener:
+#   server:
+#     listeners:
+#       - name: mixed-main
+#         kind: mixed
+#         listen: "127.0.0.1:7890"
+#         protocols: ["socks4a", "socks5", "http"]
+#         auth:
+#           mode: required
+#           realm: Tunelo
+#
 # upstream (optional, upstream proxy chain)
 #
 # Default (when upstream is not set):
@@ -342,7 +410,7 @@ server:
 #
 # Configuration rules:
 #   - Omitting / not setting upstream = direct.
-#   - When upstream is set, chain must contain at least 1 proxy endpoint (otherwise config validation fails).
+#   - When upstream is set, chain must contain at least 1 proxy endpoint and must not contain duplicate endpoints (otherwise config validation fails).
 #   - chain lists proxy hops in order and supports ProxyEndpoint URIs (e.g., socks5://host:port, http://host:port).
 #
 # Example (enabling the upstream proxy chain):
@@ -350,6 +418,91 @@ server:
 #   chain:
 #     - "socks5://127.0.0.1:9001"
 #     - "http://127.0.0.1:9002"
+
+# acl (access control / destination filtering)
+#
+# Tunelo always denies connections to its own listener addresses (self-connect guard).
+#
+# Rule evaluation: rules are checked in order; the first matching rule wins.
+# If no rule matches, `default` is used.
+#
+# clients:
+#   Controls which incoming proxy clients (source peer IP addresses) are allowed
+#   to connect to this tunelo-server listener.
+#   Allowed matcher fields: ip, cidr
+#
+# destinations:
+#   Controls which target destinations (the host requested by the client) tunelo
+#   is allowed to connect/forward to.
+#   Allowed matcher fields: ip, cidr, port, socket, domain, domain_wildcard
+#   Destination filtering is applied to the requested destination before connect/resolve.
+#
+# Rule fields (set exactly one matcher field per rule):
+#   action: allow | deny          # required
+#   ip: "127.0.0.1"               # optional matcher (client/destination)
+#   cidr: "192.168.1.0/24"        # optional matcher (client/destination)
+#   port: 443                     # optional matcher (destination)
+#   socket: "127.0.0.1:8080"      # optional matcher (destination)
+#   domain: "localhost"           # optional matcher (destination, exact)
+#   domain_wildcard: "*.example.com" # optional matcher (destination, wildcard)
+#
+# Examples:
+# - action: allow
+#   ip: "127.0.0.1"
+# - action: allow
+#   cidr: "192.168.1.0/24"
+# - action: allow
+#   port: 443
+# - action: allow
+#   socket: "127.0.0.1:8080"
+# - action: deny
+#   domain: "localhost"
+# - action: deny
+#   domain_wildcard: "*.internal.example"
+#
+# Example (default deny; only allow ports 80/443, and still deny loopback targets):
+# acl:
+#   destinations:
+#     default: deny
+#     rules:
+#       - action: deny
+#         ip: 127.0.0.1
+#       - action: deny
+#         ip: "::1"
+#       - action: deny
+#         domain: localhost
+#       - action: allow
+#         port: 80
+#       - action: allow
+#         port: 443
+acl:
+  clients:
+    default: allow
+    rules: []
+    # - action: allow
+    #   ip: 127.0.0.1
+    # - action: allow
+    #   cidr: 192.168.1.0/24
+
+  destinations:
+    default: allow
+    rules:
+      - action: deny
+        ip: 127.0.0.1
+      - action: deny
+        ip: "::1"
+      - action: deny
+        domain: localhost
+      # - action: deny
+      #   cidr: "127.0.0.0/8"
+      # - action: allow
+      #   port: 80
+      # - action: allow
+      #   port: 443
+      # - action: deny
+      #   socket: "10.0.0.1:8080"
+      # - action: deny
+      #   domain_wildcard: "*.internal.example"
 ```
 
 > [!NOTE]

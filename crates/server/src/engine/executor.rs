@@ -1,13 +1,9 @@
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
-use tokio::{
-    net::TcpStream,
-    sync::{Mutex, mpsc},
-    task::JoinSet,
-};
+use tokio::{net::TcpStream, sync::mpsc, task::JoinSet};
 use tokio_util::sync::CancellationToken;
 use tunelo_base::Route;
-use tunelo_filter::SimpleFilter;
+use tunelo_filter::{HostFilter, SimpleFilter};
 use tunelo_transport::{
     HickoryResolver, Transport,
     acceptor::{Acceptor, TcpAcceptor},
@@ -17,29 +13,26 @@ use crate::{
     authentication::AuthenticationManager,
     config as domain,
     engine::{
+        backoff::Backoff,
+        connection_limiter::{ConnectionLimitKind, ConnectionLimiter},
         error::EngineError,
         event::{Event, ListenerId},
     },
-    inbound::{http, socks},
+    inbound,
 };
-
-#[derive(Clone)]
-enum ListenerHandler {
-    Http(Arc<http::Handler<TcpStream, TcpStream>>),
-    Socks(Arc<socks::Handler<TcpStream, TcpStream>>),
-}
 
 pub struct Executor {
     event_tx: mpsc::UnboundedSender<Event>,
     event_rx: mpsc::UnboundedReceiver<Event>,
     shutdown_token: CancellationToken,
     tasks: JoinSet<()>,
-    handlers: Vec<ListenerHandler>,
+    handlers: Vec<Arc<inbound::Handler<TcpStream>>>,
     active_connections: usize,
     active_listeners: usize,
     shutting_down: bool,
     drain_deadline: Option<tokio::time::Instant>,
     drain_timeout: Duration,
+    connection_limiter: Arc<ConnectionLimiter>,
     last_error: Option<EngineError>,
 }
 
@@ -55,6 +48,9 @@ impl Executor {
         spawn_maintenance_tick(event_tx.clone(), shutdown_token.clone(), &mut tasks);
 
         let active_listeners = handlers.len();
+        let connection_limiter =
+            Arc::new(ConnectionLimiter::new(&config.limits, config.listeners.len()));
+
         Ok(Self {
             event_tx,
             event_rx,
@@ -66,6 +62,7 @@ impl Executor {
             shutting_down: false,
             drain_deadline: None,
             drain_timeout: config.shutdown.drain_timeout,
+            connection_limiter,
             last_error: None,
         })
     }
@@ -194,17 +191,31 @@ impl Executor {
             return;
         };
 
+        let permit = match self.connection_limiter.try_acquire(listener) {
+            Ok(permit) => permit,
+            Err(err) => {
+                let kind = match err.kind {
+                    ConnectionLimitKind::Global => "global",
+                    ConnectionLimitKind::Listener => "per-listener",
+                };
+                tracing::warn!(
+                    ?listener,
+                    %peer,
+                    active_connections = self.active_connections,
+                    max_connections = err.max_connections,
+                    limit_kind = kind,
+                    "connection limit reached, dropping connection"
+                );
+                drop(stream);
+                return;
+            }
+        };
+
         self.active_connections += 1;
         let tx = self.event_tx.clone();
         let _abort = self.tasks.spawn(async move {
-            let error = match handler {
-                ListenerHandler::Http(service) => {
-                    service.handle(stream, peer).await.err().map(|e| e.to_string())
-                }
-                ListenerHandler::Socks(service) => {
-                    service.handle(stream, peer).await.err().map(|e| e.to_string())
-                }
-            };
+            let _permit = permit;
+            let error = handler.handle(stream, peer).await.err().map(|e| e.to_string());
             drop(tx.send(Event::ConnectionFinished { listener, peer, error }));
         });
     }
@@ -215,69 +226,72 @@ fn spawn_listeners(
     event_tx: &mpsc::UnboundedSender<Event>,
     shutdown_token: &CancellationToken,
     tasks: &mut JoinSet<()>,
-) -> Result<Vec<ListenerHandler>, EngineError> {
-    let resolver = Arc::new(
-        HickoryResolver::from_system_conf()
-            .or_else(|e| {
-                tracing::warn!("system resolver init failed, fallback default: {e}");
-                HickoryResolver::new_default()
-            })
-            .map_err(|source| EngineError::Resolver { source })?,
-    );
-
-    let mut filter = SimpleFilter::deny_list();
-    for l in &config.listeners {
-        match l {
-            domain::ListenerConfig::Socks(s) => filter.add_socket(s.listen),
-            domain::ListenerConfig::Http(h) => filter.add_socket(h.listen),
-        }
-    }
-    let filter = Arc::new(filter);
-
-    let transport = if let Some(upstream) = &config.upstream {
-        let route = Route::try_new(upstream.proxies.clone())
-            .map_err(|source| EngineError::InvalidUpstreamRoute { source })?;
-        Arc::new(
-            Transport::proxy(resolver, filter, &route)
-                .map_err(|source| EngineError::Transport { source })?,
-        )
-    } else {
-        Arc::new(Transport::direct(resolver, filter))
-    };
-
-    let auth = Arc::new(Mutex::new(AuthenticationManager::new()));
+) -> Result<Vec<Arc<inbound::Handler<TcpStream>>>, EngineError> {
+    let resolver = build_resolver()?;
+    let filter = build_self_connect_filter(&config.listeners);
+    let transport = build_transport(config, resolver, filter)?;
     let mut handlers = Vec::new();
 
     for (idx, listener) in config.listeners.iter().cloned().enumerate() {
         let id = ListenerId(idx);
-        match listener {
-            domain::ListenerConfig::Socks(s) => {
-                let supported_versions: std::collections::HashSet<_> =
-                    s.supported_versions.into_iter().collect();
-                let service = Arc::new(socks::Handler::<TcpStream, TcpStream>::new(
-                    &supported_versions,
-                    transport.clone(),
-                    auth.clone(),
-                ));
-                let acceptor = TcpAcceptor::bind(s.listen)
-                    .map_err(|source| EngineError::Bind { addr: s.listen, source })?;
-                handlers.push(ListenerHandler::Socks(service));
-                spawn_acceptor_task(id, acceptor, event_tx.clone(), shutdown_token.clone(), tasks);
+        let auth = Arc::new(AuthenticationManager::from_listener_auth(&listener.auth));
+        let service = Arc::new(
+            inbound::HandlerBuilder {
+                listener_name: listener.name.clone(),
+                protocols: listener.protocols.clone(),
+                transport: transport.clone(),
+                authentication_manager: auth,
+                client_acl: config.acl.client.clone(),
+                destination_acl: config.acl.destination.clone(),
             }
-            domain::ListenerConfig::Http(h) => {
-                let service = Arc::new(http::Handler::<TcpStream, TcpStream>::new(
-                    transport.clone(),
-                    auth.clone(),
-                ));
-                let acceptor = TcpAcceptor::bind(h.listen)
-                    .map_err(|source| EngineError::Bind { addr: h.listen, source })?;
-                handlers.push(ListenerHandler::Http(service));
-                spawn_acceptor_task(id, acceptor, event_tx.clone(), shutdown_token.clone(), tasks);
-            }
-        }
+            .build(),
+        );
+        let acceptor = TcpAcceptor::bind(listener.listen)
+            .map_err(|source| EngineError::Bind { addr: listener.listen, source })?;
+        handlers.push(service);
+        spawn_acceptor_task(id, acceptor, event_tx.clone(), shutdown_token.clone(), tasks);
     }
 
     Ok(handlers)
+}
+
+fn build_resolver() -> Result<Arc<HickoryResolver>, EngineError> {
+    let resolver = HickoryResolver::from_system_conf()
+        .or_else(|e| {
+            tracing::warn!("system resolver init failed, fallback default: {e}");
+            HickoryResolver::new_default()
+        })
+        .map_err(|source| EngineError::Resolver { source })?;
+    Ok(Arc::new(resolver))
+}
+
+fn build_self_connect_filter(listeners: &[domain::ListenerConfig]) -> Arc<dyn HostFilter> {
+    let mut self_connect = SimpleFilter::deny_list();
+    for l in listeners {
+        self_connect.add_socket(l.listen);
+    }
+    Arc::new(self_connect)
+}
+
+fn build_transport(
+    config: &domain::ServerConfig,
+    resolver: Arc<HickoryResolver>,
+    filter: Arc<dyn HostFilter>,
+) -> Result<Arc<Transport<TcpStream>>, EngineError> {
+    let connect_timeout = Some(config.timeouts.connect);
+    let idle_timeout = Some(config.timeouts.idle);
+    if let Some(upstream) = &config.upstream {
+        let route = Route::try_new(upstream.proxies.clone())
+            .map_err(|source| EngineError::InvalidUpstreamRoute { source })?;
+        let transport = Transport::proxy(resolver, filter, &route)
+            .map_err(|source| EngineError::Transport { source })?
+            .with_timeouts(connect_timeout, idle_timeout);
+        Ok(Arc::new(transport))
+    } else {
+        Ok(Arc::new(
+            Transport::direct(resolver, filter).with_timeouts(connect_timeout, idle_timeout),
+        ))
+    }
 }
 
 fn spawn_acceptor_task<A>(
@@ -294,6 +308,9 @@ fn spawn_acceptor_task<A>(
             acceptor.local_addr().unwrap_or_else(|_| SocketAddr::from(([0, 0, 0, 0], 0)));
         drop(event_tx.send(Event::ListenerStarted { listener: id, local_addr }));
 
+        let mut accept_backoff =
+            Backoff::exponential(Duration::from_millis(50), Duration::from_secs(1));
+
         loop {
             tokio::select! {
                 () = shutdown_token.cancelled() => {
@@ -302,6 +319,7 @@ fn spawn_acceptor_task<A>(
                 accepted = acceptor.accept() => {
                     match accepted {
                         Ok((stream, peer)) => {
+                            accept_backoff.reset();
                             if event_tx
                                 .send(Event::ConnectionAccepted { listener: id, stream, peer })
                                 .is_err()
@@ -318,6 +336,12 @@ fn spawn_acceptor_task<A>(
                                 listener: id,
                                 error: err.to_string(),
                             }));
+
+                            let delay = accept_backoff.next_delay();
+                            tokio::select! {
+                                () = shutdown_token.cancelled() => break,
+                                () = tokio::time::sleep(delay) => {}
+                            }
                         }
                     }
                 }
@@ -334,11 +358,13 @@ fn spawn_maintenance_tick(
     tasks: &mut JoinSet<()>,
 ) {
     let _abort = tasks.spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_secs(1));
+        let mut tick = tokio::time::interval(Duration::from_secs(1));
         loop {
             tokio::select! {
-                () = shutdown_token.cancelled() => break,
-                _ = interval.tick() => {
+                () = shutdown_token.cancelled() => {
+                    break;
+                }
+                _ = tick.tick() => {
                     if event_tx.send(Event::MaintenanceTick).is_err() {
                         break;
                     }

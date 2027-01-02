@@ -77,8 +77,14 @@ where
                 .handshake_socks_v5_tcp_connect(target, username.as_deref(), password.as_deref())
                 .await?;
         }
-        ProxyEndpoint::HttpTunnel { user_agent, .. } => {
-            hs.handshake_http_tunnel(target, user_agent.as_deref()).await?;
+        ProxyEndpoint::HttpTunnel { user_agent, username, password, .. } => {
+            hs.handshake_http_tunnel(
+                target,
+                user_agent.as_deref(),
+                username.as_deref(),
+                password.as_deref(),
+            )
+            .await?;
         }
     }
     Ok(())

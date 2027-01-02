@@ -582,6 +582,11 @@ impl Reply {
         }
     }
 
+    #[must_use]
+    pub fn not_allowed(address_type: AddressType) -> Self {
+        Self { reply: ReplyField::NotAllowed, bind_socket: Self::empty_socket(address_type) }
+    }
+
     #[inline]
     fn empty_socket(address_type: AddressType) -> Address {
         match address_type {

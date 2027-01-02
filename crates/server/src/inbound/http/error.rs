@@ -17,51 +17,24 @@ pub enum Error {
     #[snafu(display("HTTP request is too large"))]
     RequestTooLarge,
 
+    #[snafu(display("Unexpected EOF while reading HTTP request"))]
+    UnexpectedEof,
+
     #[snafu(display("Error occurred while relaying stream, error: {}", source))]
     RelayStream { source: transport::Error },
 
     #[snafu(display("Could not establish connection with {host}, error: {source}"))]
     ConnectRemoteHost { host: HostAddress, source: Box<transport::Error> },
 
-    #[snafu(display("Unsupported method: {}", method))]
-    UnsupportedMethod { method: String },
+    #[snafu(display("Destination {host} denied by destination filter"))]
+    DestinationDenied { host: HostAddress },
 
     #[snafu(display("Could not parse HTTP request: {source}"))]
     ParseRequest { source: tunelo_protocol::http::Error },
 
-    #[snafu(display("Could not parse HTTP response, error: {}", source))]
-    ParseResponse { source: httparse::Error },
-
-    #[snafu(display("Could not parse URL from HTTP header, error: {}", source))]
-    ParseUrl { source: url::ParseError },
-
-    #[snafu(display("Host is unreachable"))]
-    HostUnreachable,
-
-    #[snafu(display("Invalid HTTP method: {}", method))]
-    InvalidMethod { method: String },
-
-    #[snafu(display("Invalid path: {}", path))]
-    InvalidPath { path: String },
-
-    #[snafu(display("Invalid HTTP header name: {}", name))]
-    InvalidHeaderName { name: String },
-
-    #[snafu(display("Invalid HTTP header value: {}", value))]
-    InvalidHeaderValue { value: String },
-
-    #[snafu(display("No HTTP method provided"))]
-    NoMethodProvided,
-
     #[snafu(display("No host is provided"))]
     NoHostProvided,
 
-    #[snafu(display("No port is provided"))]
-    NoPortProvided,
-
-    #[snafu(display("No path is provided"))]
-    NoPathProvided,
-
-    #[snafu(display("No URL is provided"))]
-    NoUrlProvided,
+    #[snafu(display("Proxy authentication required"))]
+    AuthenticationRequired,
 }

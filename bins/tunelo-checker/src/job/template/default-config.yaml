@@ -9,6 +9,8 @@ version: 1
 targets:
   - http://127.0.0.1:3128
   # - socks5://127.0.0.1:1080
+  # - socks5://user:password@127.0.0.1:1080
+  # - http://user:password@127.0.0.1:3128
   # - file: ./proxies.txt
 
 probes:
