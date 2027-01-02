@@ -67,6 +67,8 @@ The built-in default config listens on:
 - `127.0.0.1:1080` (SOCKS, `socks4a`/`socks5`)
 - `127.0.0.1:3128` (HTTP proxy)
 
+Default host: `127.0.0.1` (localhost only). Default ports: `1080` for SOCKS, `3128` for HTTP/HTTPS proxy.
+
 ### 2. Check a proxy
 
 ```bash
