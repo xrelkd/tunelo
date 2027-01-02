@@ -7,6 +7,7 @@ use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     sync::Mutex,
 };
+use tunelo_filter::{AclFilter, FilterAction};
 use tunelo_protocol::http as proto_http;
 use tunelo_transport::Transport;
 
@@ -23,6 +24,7 @@ const MAX_HEADER_BUF_SIZE: usize = 10240;
 pub struct Handler<TransportStream> {
     transport: Arc<Transport<TransportStream>>,
     _authentication_manager: Arc<Mutex<AuthenticationManager>>,
+    destination_acl: AclFilter,
 }
 
 impl<TransportStream> Handler<TransportStream>
@@ -32,8 +34,9 @@ where
     pub const fn new(
         transport: Arc<Transport<TransportStream>>,
         authentication_manager: Arc<Mutex<AuthenticationManager>>,
+        destination_acl: AclFilter,
     ) -> Self {
-        Self { transport, _authentication_manager: authentication_manager }
+        Self { transport, _authentication_manager: authentication_manager, destination_acl }
     }
 
     /// Handles an inbound HTTP proxy connection.
@@ -81,6 +84,12 @@ where
             Self::shutdown_with_status(client_stream, StatusCode::NOT_FOUND).await?;
             return Err(Error::NoHostProvided);
         };
+
+        if self.destination_acl.check_host_address(&remote_host) == FilterAction::Deny {
+            tracing::warn!(host = %remote_host, reason = "destination_filter", "destination denied");
+            Self::shutdown_with_status(client_stream, StatusCode::FORBIDDEN).await?;
+            return Err(Error::DestinationDenied { host: remote_host });
+        }
 
         let (remote_socket, _remote_addr) = match self.transport.connect(&remote_host).await {
             Ok((mut remote_socket, addr)) => {

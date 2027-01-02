@@ -5,6 +5,7 @@ use std::{net::SocketAddr, time::Duration};
 
 pub use tunelo_base::InboundProtocol;
 use tunelo_base::ProxyEndpoint;
+use tunelo_filter::AclFilter;
 
 /// Runtime configuration for the server engine (no serde).
 #[derive(Clone, Debug)]
@@ -15,6 +16,19 @@ pub struct ServerConfig {
     pub upstream: Option<UpstreamConfig>,
     pub limits: LimitsConfig,
     pub timeouts: TimeoutsConfig,
+    pub acl: AclConfig,
+}
+
+#[derive(Clone, Debug)]
+pub struct AclConfig {
+    pub client: AclFilter,
+    pub destination: AclFilter,
+}
+
+impl Default for AclConfig {
+    fn default() -> Self {
+        Self { client: AclFilter::allow_all(), destination: AclFilter::allow_all() }
+    }
 }
 
 #[derive(Clone, Debug)]

@@ -7,7 +7,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 use tunelo_base::Route;
-use tunelo_filter::SimpleFilter;
+use tunelo_filter::{HostFilter, SimpleFilter};
 use tunelo_transport::{
     HickoryResolver, Transport,
     acceptor::{Acceptor, TcpAcceptor},
@@ -232,7 +232,7 @@ fn spawn_listeners(
     tasks: &mut JoinSet<()>,
 ) -> Result<Vec<Arc<inbound::Handler<TcpStream>>>, EngineError> {
     let resolver = build_resolver()?;
-    let filter = build_filter(&config.listeners);
+    let filter = build_self_connect_filter(&config.listeners);
     let transport = build_transport(config, resolver, filter)?;
     let auth = Arc::new(Mutex::new(AuthenticationManager::new()));
     let mut handlers = Vec::new();
@@ -244,6 +244,8 @@ fn spawn_listeners(
             &listener.protocols,
             transport.clone(),
             auth.clone(),
+            config.acl.client.clone(),
+            &config.acl.destination,
         ));
         let acceptor = TcpAcceptor::bind(listener.listen)
             .map_err(|source| EngineError::Bind { addr: listener.listen, source })?;
@@ -264,18 +266,18 @@ fn build_resolver() -> Result<Arc<HickoryResolver>, EngineError> {
     Ok(Arc::new(resolver))
 }
 
-fn build_filter(listeners: &[domain::ListenerConfig]) -> Arc<SimpleFilter> {
-    let mut filter = SimpleFilter::deny_list();
+fn build_self_connect_filter(listeners: &[domain::ListenerConfig]) -> Arc<dyn HostFilter> {
+    let mut self_connect = SimpleFilter::deny_list();
     for l in listeners {
-        filter.add_socket(l.listen);
+        self_connect.add_socket(l.listen);
     }
-    Arc::new(filter)
+    Arc::new(self_connect)
 }
 
 fn build_transport(
     config: &domain::ServerConfig,
     resolver: Arc<HickoryResolver>,
-    filter: Arc<SimpleFilter>,
+    filter: Arc<dyn HostFilter>,
 ) -> Result<Arc<Transport<TcpStream>>, EngineError> {
     let connect_timeout = Some(config.timeouts.connect);
     let idle_timeout = Some(config.timeouts.idle);

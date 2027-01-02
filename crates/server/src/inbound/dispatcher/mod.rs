@@ -14,6 +14,7 @@ use tokio::{
     io::{AsyncRead, AsyncReadExt as _, AsyncWrite, ReadBuf},
     sync::Mutex,
 };
+use tunelo_filter::{AclFilter, FilterAction};
 use tunelo_transport::Transport;
 
 use crate::{
@@ -31,6 +32,7 @@ pub struct Handler<TransportStream> {
     socks_v4: Option<socks::v4::Handler<TransportStream>>,
     socks_v5: Option<socks::v5::Handler<TransportStream>>,
     http: Option<http::Handler<TransportStream>>,
+    client_acl: AclFilter,
 }
 
 impl<TransportStream> Handler<TransportStream>
@@ -43,23 +45,33 @@ where
         protocols: &[InboundProtocol],
         transport: Arc<Transport<TransportStream>>,
         authentication_manager: Arc<Mutex<AuthenticationManager>>,
+        client_acl: AclFilter,
+        destination_acl: &AclFilter,
     ) -> Self {
         let has = |p: InboundProtocol| protocols.contains(&p);
 
         let socks_v4 = has(InboundProtocol::Socks4a).then(|| {
             tracing::info!("SOCKS4a is enabled");
-            socks::v4::Handler::new(transport.clone(), authentication_manager.clone())
+            socks::v4::Handler::new(
+                transport.clone(),
+                authentication_manager.clone(),
+                destination_acl.clone(),
+            )
         });
         let socks_v5 = has(InboundProtocol::Socks5).then(|| {
             tracing::info!("SOCKS5 is enabled");
-            socks::v5::Handler::new(transport.clone(), authentication_manager.clone())
+            socks::v5::Handler::new(
+                transport.clone(),
+                authentication_manager.clone(),
+                destination_acl.clone(),
+            )
         });
         let http = has(InboundProtocol::Http).then(|| {
             tracing::info!("HTTP proxy is enabled");
-            http::Handler::new(transport, authentication_manager)
+            http::Handler::new(transport, authentication_manager, destination_acl.clone())
         });
 
-        Self { listener_name: listener_name.into(), socks_v4, socks_v5, http }
+        Self { listener_name: listener_name.into(), socks_v4, socks_v5, http, client_acl }
     }
 
     /// Handles an inbound connection by detecting protocol from the first byte.
@@ -76,6 +88,16 @@ where
     where
         ClientStream: Unpin + AsyncRead + AsyncWrite,
     {
+        if self.client_acl.check_client_ip(peer_addr.ip()) == FilterAction::Deny {
+            tracing::warn!(
+                listener = %self.listener_name,
+                peer = %peer_addr,
+                reason = "client_acl",
+                "connection denied"
+            );
+            return inbound::error::ClientDeniedSnafu { peer_addr }.fail();
+        }
+
         let byte = {
             let mut buffer = [0u8; 1];
             let received_bytes = stream

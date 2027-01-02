@@ -6,6 +6,7 @@ use tokio::{
     sync::Mutex,
 };
 use tunelo_base::HostAddress;
+use tunelo_filter::{AclFilter, FilterAction};
 use tunelo_protocol::socks::{
     Address,
     v5::{
@@ -24,6 +25,7 @@ use crate::{
 pub struct Handler<TransportStream> {
     authentication_manager: Arc<Mutex<AuthenticationManager>>,
     transport: Arc<Transport<TransportStream>>,
+    destination_acl: AclFilter,
 }
 
 impl<TransportStream> Handler<TransportStream>
@@ -33,8 +35,9 @@ where
     pub const fn new(
         transport: Arc<Transport<TransportStream>>,
         authentication_manager: Arc<Mutex<AuthenticationManager>>,
+        destination_acl: AclFilter,
     ) -> Self {
-        Self { authentication_manager, transport }
+        Self { authentication_manager, transport, destination_acl }
     }
 
     /// Handles a SOCKS5 proxy connection (CONNECT only).
@@ -58,6 +61,21 @@ where
         match request.command {
             Command::TcpConnect => {
                 let remote_host: &HostAddress = request.destination_socket.as_ref();
+
+                if self.destination_acl.check_host_address(remote_host) == FilterAction::Deny {
+                    tracing::warn!(
+                        peer = %client_addr,
+                        host = %remote_host,
+                        reason = "destination_filter",
+                        "destination denied"
+                    );
+                    let reply = Reply::not_allowed(request.address_type());
+                    let _unused =
+                        stream.write(&reply.into_bytes()).await.context(error::WriteStreamSnafu)?;
+                    stream.flush().await.context(error::FlushStreamSnafu)?;
+                    stream.shutdown().await.context(error::ShutdownSnafu)?;
+                    return Err(Error::DestinationDenied { host: remote_host.clone() });
+                }
 
                 let (remote_socket, remote_addr) = match self.transport.connect(remote_host).await {
                     Ok((socket, addr)) => {
