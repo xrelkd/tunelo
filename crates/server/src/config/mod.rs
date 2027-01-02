@@ -13,6 +13,8 @@ pub struct ServerConfig {
     pub listeners: Vec<ListenerConfig>,
     /// Optional upstream proxy chain. `None` means direct connections.
     pub upstream: Option<UpstreamConfig>,
+    pub limits: LimitsConfig,
+    pub timeouts: TimeoutsConfig,
 }
 
 #[derive(Clone, Debug)]
@@ -22,6 +24,28 @@ pub struct ShutdownConfig {
 
 impl Default for ShutdownConfig {
     fn default() -> Self { Self { drain_timeout: Duration::from_secs(30) } }
+}
+
+#[derive(Clone, Debug)]
+pub struct LimitsConfig {
+    pub max_connections: usize,
+    pub max_connections_per_listener: Option<usize>,
+}
+
+impl Default for LimitsConfig {
+    fn default() -> Self { Self { max_connections: 1024, max_connections_per_listener: None } }
+}
+
+#[derive(Clone, Debug)]
+pub struct TimeoutsConfig {
+    pub connect: Duration,
+    pub idle: Duration,
+}
+
+impl Default for TimeoutsConfig {
+    fn default() -> Self {
+        Self { connect: Duration::from_secs(10), idle: Duration::from_secs(300) }
+    }
 }
 
 #[derive(Clone, Debug)]

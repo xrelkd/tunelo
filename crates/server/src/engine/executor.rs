@@ -17,6 +17,8 @@ use crate::{
     authentication::AuthenticationManager,
     config as domain,
     engine::{
+        backoff::Backoff,
+        connection_limiter::{ConnectionLimitKind, ConnectionLimiter},
         error::EngineError,
         event::{Event, ListenerId},
     },
@@ -34,6 +36,7 @@ pub struct Executor {
     shutting_down: bool,
     drain_deadline: Option<tokio::time::Instant>,
     drain_timeout: Duration,
+    connection_limiter: Arc<ConnectionLimiter>,
     last_error: Option<EngineError>,
 }
 
@@ -49,6 +52,9 @@ impl Executor {
         spawn_maintenance_tick(event_tx.clone(), shutdown_token.clone(), &mut tasks);
 
         let active_listeners = handlers.len();
+        let connection_limiter =
+            Arc::new(ConnectionLimiter::new(&config.limits, config.listeners.len()));
+
         Ok(Self {
             event_tx,
             event_rx,
@@ -60,6 +66,7 @@ impl Executor {
             shutting_down: false,
             drain_deadline: None,
             drain_timeout: config.shutdown.drain_timeout,
+            connection_limiter,
             last_error: None,
         })
     }
@@ -188,9 +195,30 @@ impl Executor {
             return;
         };
 
+        let permit = match self.connection_limiter.try_acquire(listener) {
+            Ok(permit) => permit,
+            Err(err) => {
+                let kind = match err.kind {
+                    ConnectionLimitKind::Global => "global",
+                    ConnectionLimitKind::Listener => "per-listener",
+                };
+                tracing::warn!(
+                    ?listener,
+                    %peer,
+                    active_connections = self.active_connections,
+                    max_connections = err.max_connections,
+                    limit_kind = kind,
+                    "connection limit reached, dropping connection"
+                );
+                drop(stream);
+                return;
+            }
+        };
+
         self.active_connections += 1;
         let tx = self.event_tx.clone();
         let _abort = self.tasks.spawn(async move {
+            let _permit = permit;
             let error = handler.handle(stream, peer).await.err().map(|e| e.to_string());
             drop(tx.send(Event::ConnectionFinished { listener, peer, error }));
         });
@@ -249,14 +277,19 @@ fn build_transport(
     resolver: Arc<HickoryResolver>,
     filter: Arc<SimpleFilter>,
 ) -> Result<Arc<Transport<TcpStream>>, EngineError> {
+    let connect_timeout = Some(config.timeouts.connect);
+    let idle_timeout = Some(config.timeouts.idle);
     if let Some(upstream) = &config.upstream {
         let route = Route::try_new(upstream.proxies.clone())
             .map_err(|source| EngineError::InvalidUpstreamRoute { source })?;
         let transport = Transport::proxy(resolver, filter, &route)
-            .map_err(|source| EngineError::Transport { source })?;
+            .map_err(|source| EngineError::Transport { source })?
+            .with_timeouts(connect_timeout, idle_timeout);
         Ok(Arc::new(transport))
     } else {
-        Ok(Arc::new(Transport::direct(resolver, filter)))
+        Ok(Arc::new(
+            Transport::direct(resolver, filter).with_timeouts(connect_timeout, idle_timeout),
+        ))
     }
 }
 
@@ -274,6 +307,9 @@ fn spawn_acceptor_task<A>(
             acceptor.local_addr().unwrap_or_else(|_| SocketAddr::from(([0, 0, 0, 0], 0)));
         drop(event_tx.send(Event::ListenerStarted { listener: id, local_addr }));
 
+        let mut accept_backoff =
+            Backoff::exponential(Duration::from_millis(50), Duration::from_secs(1));
+
         loop {
             tokio::select! {
                 () = shutdown_token.cancelled() => {
@@ -282,6 +318,7 @@ fn spawn_acceptor_task<A>(
                 accepted = acceptor.accept() => {
                     match accepted {
                         Ok((stream, peer)) => {
+                            accept_backoff.reset();
                             if event_tx
                                 .send(Event::ConnectionAccepted { listener: id, stream, peer })
                                 .is_err()
@@ -298,6 +335,12 @@ fn spawn_acceptor_task<A>(
                                 listener: id,
                                 error: err.to_string(),
                             }));
+
+                            let delay = accept_backoff.next_delay();
+                            tokio::select! {
+                                () = shutdown_token.cancelled() => break,
+                                () = tokio::time::sleep(delay) => {}
+                            }
                         }
                     }
                 }
