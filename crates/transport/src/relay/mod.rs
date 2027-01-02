@@ -1,15 +1,17 @@
+mod activity;
+
 use std::{
     io,
-    pin::Pin,
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicU64, Ordering},
     },
-    task::{Context, Poll},
     time::Duration,
 };
 
-use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::io::{AsyncRead, AsyncWrite};
+
+use self::activity::{ActivityIo, IdleClock};
 
 /// Result of a bidirectional relay.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -44,60 +46,6 @@ impl std::error::Error for RelayError {
     }
 }
 
-struct ActivityIo<'a, T: ?Sized> {
-    inner: &'a mut T,
-    last: Arc<Mutex<tokio::time::Instant>>,
-    bytes_read: Arc<AtomicU64>,
-}
-
-impl<T: AsyncRead + Unpin + ?Sized> AsyncRead for ActivityIo<'_, T> {
-    fn poll_read(
-        self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-        buf: &mut ReadBuf<'_>,
-    ) -> Poll<io::Result<()>> {
-        let before = buf.filled().len();
-        let this = self.get_mut();
-        let res = Pin::new(&mut *this.inner).poll_read(cx, buf);
-        let read = buf.filled().len().saturating_sub(before);
-        if read > 0 {
-            let _: u64 = this.bytes_read.fetch_add(read as u64, Ordering::Relaxed);
-            if let Ok(mut last) = this.last.lock() {
-                *last = tokio::time::Instant::now();
-            }
-        }
-        res
-    }
-}
-
-impl<T: AsyncWrite + Unpin + ?Sized> AsyncWrite for ActivityIo<'_, T> {
-    fn poll_write(
-        self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-        buf: &[u8],
-    ) -> Poll<io::Result<usize>> {
-        let this = self.get_mut();
-        let res = Pin::new(&mut *this.inner).poll_write(cx, buf);
-        if let Poll::Ready(Ok(n)) = &res
-            && *n > 0
-            && let Ok(mut last) = this.last.lock()
-        {
-            *last = tokio::time::Instant::now();
-        }
-        res
-    }
-
-    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        let this = self.get_mut();
-        Pin::new(&mut *this.inner).poll_flush(cx)
-    }
-
-    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        let this = self.get_mut();
-        Pin::new(&mut *this.inner).poll_shutdown(cx)
-    }
-}
-
 fn report(a_to_b: &AtomicU64, b_to_a: &AtomicU64) -> RelayReport {
     RelayReport {
         client_to_upstream: a_to_b.load(Ordering::Relaxed),
@@ -121,17 +69,19 @@ where
     A: Unpin + AsyncRead + AsyncWrite + ?Sized,
     B: Unpin + AsyncRead + AsyncWrite + ?Sized,
 {
-    let last = Arc::new(Mutex::new(tokio::time::Instant::now()));
+    let now = tokio::time::Instant::now();
+    let clock = Arc::new(IdleClock::new(now));
     let a_to_b = Arc::new(AtomicU64::new(0));
     let b_to_a = Arc::new(AtomicU64::new(0));
-    let mut aw = ActivityIo { inner: a, last: Arc::clone(&last), bytes_read: Arc::clone(&a_to_b) };
-    let mut bw = ActivityIo { inner: b, last: Arc::clone(&last), bytes_read: Arc::clone(&b_to_a) };
+    let mut aw =
+        ActivityIo { inner: a, clock: Arc::clone(&clock), bytes_read: Arc::clone(&a_to_b) };
+    let mut bw =
+        ActivityIo { inner: b, clock: Arc::clone(&clock), bytes_read: Arc::clone(&b_to_a) };
 
     let copy = tokio::io::copy_bidirectional(&mut aw, &mut bw);
     tokio::pin!(copy);
 
-    let deadline = tokio::time::Instant::now() + idle_timeout;
-    let timer = tokio::time::sleep_until(deadline);
+    let timer = tokio::time::sleep_until(now + idle_timeout);
     tokio::pin!(timer);
 
     loop {
@@ -146,11 +96,7 @@ where
                 };
             }
             () = &mut timer => {
-                let last_seen = match last.lock() {
-                    Ok(guard) => *guard,
-                    Err(poisoned) => *poisoned.into_inner(),
-                };
-                let next = last_seen + idle_timeout;
+                let next = clock.last_activity() + idle_timeout;
                 if next <= tokio::time::Instant::now() {
                     return Err(RelayError::IdleTimeout {
                         timeout: idle_timeout,
