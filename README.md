@@ -38,12 +38,16 @@
 - [x] **`tunelo-server`**: proxy server daemon with multiple inbound listeners
   - SOCKS listener (`socks4a`, `socks5`; CONNECT command)
   - HTTP proxy listener
+  - Mixed listener (`socks4a`/`socks5`/`http` on the same port)
   - Optional upstream proxy chain (e.g. `socks5://...`, `http://...`)
+  - ACL: client access control (source IP/CIDR) and destination filtering (domain/IP/CIDR/port/socket rules)
+  - Connection limiter: global / per-listener max connections, connect/idle timeouts
   - Graceful shutdown with configurable drain timeout
 - [x] **`tunelo-checker`**: CLI for checking proxy targets
   - TCP connect probe (`--tcp-connect`)
   - TCP-through-proxy probe (`--tcp-dest <host:port>`)
   - HTTP-through-proxy probe (`--http-url <url>`, method/expected status configurable)
+  - Supports authenticated proxy targets (`socks5://user:pass@host:port`, `http://user:pass@host:port`)
   - Job files
   - Output formats: `table`, `json`, `jsonl`
 
@@ -182,9 +186,14 @@ Commands:
   help         Print this message or the help of the given subcommand(s)
 
 Options:
-  -c, --config <CONFIG>  [env: TUNELO_SERVER_CONFIG=]
-  -h, --help             Print help
-  -V, --version          Print version
+  -c, --config <CONFIG>              [env: TUNELO_SERVER_CONFIG=]
+      --log-level <LOG_LEVEL>        Override log level/filter (e.g. "info", "debug", "tunelo_server=debug") [env: TUNELO_SERVER_LOG_LEVEL=]
+      --log-file <LOG_FILE>          Override log file path (append mode) [env: TUNELO_SERVER_LOG_FILE=]
+      --log-journald <LOG_JOURNALD>  Override journald log output (true/false) [env: TUNELO_SERVER_LOG_JOURNALD=] [possible values: true, false]
+      --log-stdout <LOG_STDOUT>      Override stdout log output (true/false) [env: TUNELO_SERVER_LOG_STDOUT=] [possible values: true, false]
+      --log-stderr <LOG_STDERR>      Override stderr log output (true/false) [env: TUNELO_SERVER_LOG_STDERR=] [possible values: true, false]
+  -h, --help                         Print help
+  -V, --version                      Print version
 ```
 
 </details>
@@ -208,8 +217,13 @@ Commands:
   help     Print this message or the help of the given subcommand(s)
 
 Options:
-  -c, --config <CONFIG>  [env: TUNELO_SERVER_CONFIG=]
-  -h, --help             Print help
+  -c, --config <CONFIG>              [env: TUNELO_SERVER_CONFIG=]
+      --log-level <LOG_LEVEL>        Override log level/filter (e.g. "info", "debug", "tunelo_server=debug") [env: TUNELO_SERVER_LOG_LEVEL=]
+      --log-file <LOG_FILE>          Override log file path (append mode) [env: TUNELO_SERVER_LOG_FILE=]
+      --log-journald <LOG_JOURNALD>  Override journald log output (true/false) [env: TUNELO_SERVER_LOG_JOURNALD=] [possible values: true, false]
+      --log-stdout <LOG_STDOUT>      Override stdout log output (true/false) [env: TUNELO_SERVER_LOG_STDOUT=] [possible values: true, false]
+      --log-stderr <LOG_STDERR>      Override stderr log output (true/false) [env: TUNELO_SERVER_LOG_STDERR=] [possible values: true, false]
+  -h, --help                         Print help
 ```
 
 </details>
@@ -317,6 +331,18 @@ server:
     # Graceful drain timeout for in-flight connections.
     drain_timeout_ms: 30000
 
+  limits:
+    # Maximum number of active proxied connections (global).
+    max_connections: 1024
+    # Optional per-listener active-connection cap. Omit for no per-listener cap.
+    # max_connections_per_listener: 512
+
+  timeouts:
+    # Max time to establish an outbound (direct or upstream-proxy) connection.
+    connect_timeout_ms: 10000
+    # Close a relayed tunnel when no data flows in either direction for this long.
+    idle_timeout_ms: 300000
+
   listeners:
     - name: socks-main
       kind: socks
@@ -328,6 +354,25 @@ server:
     - name: http-main
       kind: http
       listen: "127.0.0.1:3128"
+
+    # Mixed listener example (same port supports SOCKS4a/SOCKS5/HTTP proxy):
+    # - name: mixed-main
+    #   kind: mixed
+    #   listen: "127.0.0.1:7890"
+    #   protocols: ["socks4a", "socks5", "http"]
+    #
+    # You can open multiple listeners on different ports:
+    # - name: socks-alt
+    #   kind: socks
+    #   listen: "127.0.0.1:1081"
+    #   protocols: ["socks5"]
+    # - name: http-alt
+    #   kind: http
+    #   listen: "127.0.0.1:3129"
+    # - name: mixed-alt
+    #   kind: mixed
+    #   listen: "127.0.0.1:7001"
+    #   protocols: ["socks4a", "socks5", "http"]
 
 # upstream (optional, upstream proxy chain)
 #
@@ -350,6 +395,36 @@ server:
 #   chain:
 #     - "socks5://127.0.0.1:9001"
 #     - "http://127.0.0.1:9002"
+
+# acl (access control / destination filtering)
+#
+# Tunelo always denies connections to its own listener addresses (self-connect guard).
+#
+# Rule evaluation: rules are checked in order; the first matching rule wins.
+# If no rule matches, `default` is used.
+#
+# clients:
+#   Controls which incoming proxy clients (source peer IP addresses) are allowed
+#   to connect to this tunelo-server listener.
+#   Matchers: client IP address or CIDR only (e.g. 127.0.0.1, 192.168.1.0/24, ::1/128).
+#
+# destinations:
+#   Controls which target destinations (the host requested by the client) tunelo
+#   is allowed to connect/forward to.
+#   Matchers: destination domain, wildcard domain (*.example.com), IP, CIDR,
+#     port (port:25), or socket (127.0.0.1:8080, [::1]:8080).
+#   Destination filtering is applied to the requested destination before connect/resolve.
+acl:
+  clients:
+    default: allow
+    rules: []
+
+  destinations:
+    default: allow
+    rules:
+      - deny: 127.0.0.1
+      - deny: ::1
+      - deny: localhost
 ```
 
 > [!NOTE]
