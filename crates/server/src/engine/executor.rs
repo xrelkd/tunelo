@@ -9,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 use tunelo_base::Route;
 use tunelo_filter::SimpleFilter;
 use tunelo_transport::{
-    Transport, TrustDnsResolver,
+    HickoryResolver, Transport,
     acceptor::{Acceptor, TcpAcceptor},
 };
 
@@ -217,10 +217,10 @@ fn spawn_listeners(
     tasks: &mut JoinSet<()>,
 ) -> Result<Vec<ListenerHandler>, EngineError> {
     let resolver = Arc::new(
-        TrustDnsResolver::from_system_conf()
+        HickoryResolver::from_system_conf()
             .or_else(|e| {
                 tracing::warn!("system resolver init failed, fallback default: {e}");
-                TrustDnsResolver::new_default()
+                HickoryResolver::new_default()
             })
             .map_err(|source| EngineError::Resolver { source })?,
     );
