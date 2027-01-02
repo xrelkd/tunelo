@@ -138,10 +138,14 @@
           };
           cargoArtifacts = craneLib.buildDepsOnly commonArgs;
 
+          completions = pkgs.callPackage ./devshell/package-completions.nix {
+            tunelo = self'.packages.tunelo;
+          };
+
           static-x86_64 =
             if isCrossFromAarch64 then
               crossPkgs.pkgsStatic.callPackage ./devshell/package-static.nix {
-                inherit name version;
+                inherit name version completions;
                 rustPlatform = rustPlatformCrossMusl;
               }
             else
@@ -150,7 +154,7 @@
           static-aarch64 =
             if isCrossFromX86_64 then
               crossPkgs.pkgsStatic.callPackage ./devshell/package-static.nix {
-                inherit name version;
+                inherit name version completions;
                 rustPlatform = rustPlatformCrossMusl;
               }
             else
@@ -176,6 +180,7 @@
                 rustPlatform
                 ;
             };
+            inherit completions;
             tunelo-static =
               if isLinux then
                 pkgs.pkgsStatic.callPackage ./devshell/package-static.nix {
